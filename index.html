@@ -26,6 +26,7 @@ html,body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,syst
 .board:before{content:"";position:absolute;inset:-50%;background:repeating-conic-gradient(from 0deg at 85% 20%,rgba(155,123,255,.10) 0 2deg,transparent 2deg 9deg)}
 .board:after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1.2px);background-size:6px 6px;mask-image:linear-gradient(180deg,transparent,#000)}
 .board>*{position:relative}
+.board:before,.board:after{pointer-events:none}
 .title{font-family:"Rajdhani",sans-serif;font-weight:700;font-size:36px;letter-spacing:3px;line-height:1;text-transform:uppercase}
 .title span{color:var(--gold)}
 .title small{display:block;font-size:12px;letter-spacing:6px;color:var(--violet);margin-top:4px}
@@ -196,6 +197,15 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
 .task.done .acts,.task.done .tip{display:none}
 .tip{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4;display:none}
 .tip.show{display:block}
+.pay{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+.pay:first-of-type{border-top:0}
+.pay .pw{flex:1}
+.pay .pw small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.pay .pa{font:700 20px Rajdhani,sans-serif;min-width:44px;text-align:right}
+.pay.owed .pa{color:var(--gold)} .pay.done .pa{color:var(--green)} .pay.zero .pa{color:var(--muted)}
+.pay button{border:0;background:var(--gold);color:#fff;font:700 12px Inter;padding:8px 10px}
+.pay button.undo{background:transparent;color:var(--muted);text-decoration:underline;padding:4px}
+.owedsum{font:700 28px Rajdhani,sans-serif;color:var(--gold)}
 </style>
 </head>
 <body>
@@ -212,7 +222,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
       <div class="row"><b id="lvlName">E-Rank</b><span id="lvlNext"></span></div>
       <div class="bar"><i id="lvlBar"></i></div>
     </div>
-    <div class="pot"><span id="potTxt">This week's pot</span><b id="potAmt">£0</b></div>
+    <div class="pot" id="potBar" style="cursor:pointer"><span id="potTxt">This week's pot</span><b id="potAmt">£0</b></div>
   </header>
   <nav class="tabs">
     <button data-v="today" class="on">Quests</button>
@@ -275,6 +285,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
     </div>
   </section>
   <section id="v-trophies">
+    <div class="card" id="payCard"><h3>Pay day</h3><p id="payIntro"></p><div id="payList"></div></div>
     <div class="card"><h3>Achievements</h3><p>Earned by keeping it going, not by one big day.</p><div class="badges" id="badges"></div></div>
     <div class="card"><h3>Weekly pot</h3><p>Up to £20 a week, earned by XP from Monday to Sunday. It resets every Monday. Cash, or put it towards something bigger.</p><div class="tiers" id="tiers"></div><p id="potLast" style="margin:0"></p></div>
     <div class="card"><h3>Bonus perks</h3><p id="rewardIntro">Free extras parents set, unlocked by total XP. Things like choosing the film or a lie-in pass.</p><div id="rewards"></div><div id="rewardEdit"></div></div>
@@ -442,7 +453,8 @@ let days={};      // key -> {done:{id:true}}
 let stay={};      // key -> {where:"pg"|"dad", told:bool}
 let rewards=[];   // [{pts,text}]
 let homework=[];  // [{id,t,s,due,steps:[{t,due,d}],done,doneOn}]
-let ideas=[];     // [{t}]
+let ideas=[];
+let paid={};     // monday -> {amt, on, by}     // [{t}]
 let isOwner=false;
 const dirty={};
 let selKey=todayKey();
@@ -672,10 +684,32 @@ function potFor(xp){let a=0;TIERS.forEach(t=>{if(xp>=t[0])a=t[1];});return a;}
 function renderPot(){
   const mon=mondayOf(todayKey()),xp=weekXP(mon),amt=potFor(xp),nx=TIERS.find(t=>xp<t[0]);
   $("potAmt").textContent="£"+amt;
-  $("potTxt").textContent=nx?"This week's pot · "+(nx[0]-xp)+" XP to £"+nx[1]:"This week's pot · maxed out";
+  $("potTxt").textContent=(nx?"This week's pot · "+(nx[0]-xp)+" XP to £"+nx[1]:"This week's pot · maxed out")+(isOwner&&owedTotal()>0?" · £"+owedTotal()+" to pay":"");
   $("tiers").innerHTML=TIERS.map(t=>'<div class="'+(xp>=t[0]?"got":"")+'"><b>£'+t[1]+'</b>'+t[0]+' XP</div>').join("");
   const lm=addDays(mon,-7),lx=weekXP(lm);
   $("potLast").textContent="This week so far: "+xp+" XP. Last week: "+lx+" XP, £"+potFor(lx)+" earned.";
+}
+
+function weekLabel(m){return niceDate(m)+" to "+niceDate(addDays(m,6));}
+function payWeeks(){
+  const ks=Object.keys(days).sort();const cur=mondayOf(todayKey());
+  if(!ks.length)return {rows:[],cur:cur};
+  const rows=[];let m=mondayOf(ks[0]);
+  while(m<cur){const xp=weekXP(m);rows.push({m:m,xp:xp,amt:potFor(xp),p:paid[m]});m=addDays(m,7);}
+  return {rows:rows.reverse(),cur:cur};
+}
+function owedTotal(){return payWeeks().rows.filter(r=>r.amt>0&&!r.p).reduce((a,r)=>a+r.amt,0);}
+function renderPay(){
+  const w=payWeeks(),cx=weekXP(w.cur),owed=owedTotal(),isP=isOwner;
+  $("payIntro").innerHTML=(owed>0?'<span class="owedsum">£'+owed+'</span> to pay. ':'Nothing owed right now. ')+
+    'Each week closes at midnight on Sunday. '+(isP?'Tap Mark paid once you\'ve handed it over.':'Pez marks it paid once it\'s handed over.');
+  let h='<div class="pay"><div class="pw"><b>This week</b> (in progress)<small>'+weekLabel(w.cur)+' · '+cx+' XP so far</small></div><div class="pa">£'+potFor(cx)+'</div></div>';
+  w.rows.forEach(r=>{
+    const st=r.amt===0?"zero":(r.p?"done":"owed");
+    h+='<div class="pay '+st+'"><div class="pw"><b>'+weekLabel(r.m)+'</b><small>'+r.xp+' XP · '+(r.amt===0?"no payout (under 500 XP)":r.p?"paid "+niceDate(r.p.on)+(r.p.by?" by "+esc(r.p.by):""):"not paid yet")+'</small></div><div class="pa">£'+r.amt+'</div>'+
+      (isP&&r.amt>0?(r.p?'<button class="undo" data-unpay="'+r.m+'">Undo</button>':'<button data-pay="'+r.m+'">Mark paid</button>'):'')+'</div>';
+  });
+  $("payList").innerHTML=h;
 }
 function renderTrophies(){
   const perfects=Object.keys(days).filter(k=>score(k).perfect).length;
@@ -700,7 +734,7 @@ function renderTrophies(){
   $("rewardEdit").innerHTML=isOwner?'<div class="addr"><input class="pts" id="rwP" type="number" inputmode="numeric" placeholder="XP"><input class="rt" id="rwT" placeholder="Reward, e.g. pick the takeaway"><button id="rwAdd">Add</button></div>':"";
 }
 
-function renderAll(){renderBoard();renderPot();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
+function renderAll(){renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
 
 /* ---------- saving ---------- */
 function note(t,ms){const n=$("note");n.textContent=t;n.style.display="block";clearTimeout(n._t);if(ms)n._t=setTimeout(()=>n.style.display="none",ms);}
@@ -775,6 +809,15 @@ $("stay").addEventListener("click",e=>{
   renderWeek();renderTexts();
   persist("plan/stay",()=>({days:stay}));
 });
+$("potBar").addEventListener("click",()=>{showTab("trophies");});
+$("payList").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b||!isOwner)return;
+  paid=Object.assign({},paid);
+  if(b.dataset.pay){const xp=weekXP(b.dataset.pay);paid[b.dataset.pay]={amt:potFor(xp),xp:xp,on:todayKey(),by:(me&&me.name)||""};}
+  else if(b.dataset.unpay){delete paid[b.dataset.unpay];}
+  renderPay();renderPot();
+  persist("config/rewards",()=>({items:rewards,paid:paid}));
+});
 $("texts").addEventListener("click",async e=>{
   const b=e.target.closest("button[data-copy]");if(!b)return;
   const txt=textsList()[+b.dataset.copy][1];
@@ -788,10 +831,10 @@ $("v-trophies").addEventListener("click",e=>{
     const p=parseInt($("rwP").value,10),tx=$("rwT").value.trim();
     if(!p||!tx)return;
     rewards=rewards.concat([{pts:p,text:tx.slice(0,80)}]);
-    renderTrophies();persist("config/rewards",()=>({items:rewards}));
+    renderTrophies();persist("config/rewards",()=>({items:rewards,paid:paid}));
   }else if(t.dataset&&t.dataset.del!==undefined){
     const rs=rewards.slice().sort((a,b)=>a.pts-b.pts);const gone=rs[+t.dataset.del];
-    rewards=rewards.filter(r=>r!==gone);renderTrophies();persist("config/rewards",()=>({items:rewards}));
+    rewards=rewards.filter(r=>r!==gone);renderTrophies();persist("config/rewards",()=>({items:rewards,paid:paid}));
   }
 });
 
@@ -820,7 +863,7 @@ $("hwList").addEventListener("click",e=>{
 $("v-trophies").addEventListener("click",e=>{
   const t=e.target;
   if(t.id==="ideaAdd"){const v=$("ideaT").value.trim();if(!v)return;ideas=ideas.concat([{t:v.slice(0,80)}]);renderIdeas();persist("ideas/list",()=>({items:ideas}));note("Sent.",1500);}
-  else if(t.dataset&&t.dataset.iadd!==undefined){const i=+t.dataset.iadd,p=parseInt($("ix"+i).value,10);if(!p)return;rewards=rewards.concat([{pts:p,text:ideas[i].t}]);ideas=ideas.filter((x,j)=>j!==i);renderAll();persist("config/rewards",()=>({items:rewards}));persist("ideas/list",()=>({items:ideas}));}
+  else if(t.dataset&&t.dataset.iadd!==undefined){const i=+t.dataset.iadd,p=parseInt($("ix"+i).value,10);if(!p)return;rewards=rewards.concat([{pts:p,text:ideas[i].t}]);ideas=ideas.filter((x,j)=>j!==i);renderAll();persist("config/rewards",()=>({items:rewards,paid:paid}));persist("ideas/list",()=>({items:ideas}));}
   else if(t.dataset&&t.dataset.idel!==undefined){ideas=ideas.filter((x,j)=>j!==+t.dataset.idel);renderIdeas();persist("ideas/list",()=>({items:ideas}));}
 });
 setInterval(()=>{const tk=todayKey();if(renderAll._tk!==tk){renderAll._tk=tk;selKey=tk;renderAll();}},60000);
@@ -868,7 +911,7 @@ function applyDocs(docs){
   if(!dirty["plan/stay"])stay=(docs["plan/stay"]&&docs["plan/stay"].days)||{};
   if(!dirty["log/homework"])homework=(docs["log/homework"]&&docs["log/homework"].items)||[];
   if(!dirty["ideas/list"])ideas=(docs["ideas/list"]&&docs["ideas/list"].items)||[];
-  if(!dirty["config/rewards"])rewards=(docs["config/rewards"]&&docs["config/rewards"].items)||[];
+  if(!dirty["config/rewards"]){rewards=(docs["config/rewards"]&&docs["config/rewards"].items)||[];paid=(docs["config/rewards"]&&docs["config/rewards"].paid)||{};}
 }
 let loading=false;
 async function refresh(){
