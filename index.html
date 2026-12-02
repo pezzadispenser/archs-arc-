@@ -40,7 +40,16 @@ html,body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,syst
 .bar{height:10px;background:rgba(0,0,0,.35);border-radius:6px;overflow:hidden}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--gold));width:0;transition:width .6s}
 .tabs{display:flex;gap:6px;padding:10px 12px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
-.tabs button{flex:1;padding:10px 0;border:0;border-radius:10px;background:var(--card);color:var(--muted);font:600 14px Inter}
+.tabs button{flex:1;padding:10px 0;border:0;border-radius:10px;background:var(--card);color:var(--muted);font:600 13px Inter;min-width:0}
+.tt{width:100%;border-collapse:collapse;font:13px Inter;margin:6px 0}
+.tt td,.tt th{padding:6px 4px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+.tt th{color:var(--muted);font-weight:600;font-size:11px}
+.tt tr.now td{color:var(--gold);font-weight:700}
+.tt .best td{background:rgba(31,143,90,.18)}
+.daytabs{display:flex;gap:4px;margin:6px 0}
+.daytabs button{flex:1;padding:6px 0;border:1px solid var(--line);border-radius:8px;background:#0f0e17;color:var(--muted);font:600 12px Inter}
+.daytabs button.on{background:var(--violet);color:#fff;border-color:var(--violet)}
+.small{font-size:12px;color:var(--muted)}
 .tabs button.on{background:var(--gold);color:#fff}
 section{display:none;padding:12px}
 section.on{display:block}
@@ -228,7 +237,8 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
     <button data-v="today" class="on">Quests</button>
     <button data-v="log">Log</button>
     <button data-v="week">Week</button>
-    <button data-v="trophies">Achievements</button>
+    <button data-v="tools">Tools</button>
+    <button data-v="trophies">Rewards</button>
   </nav>
   <section id="v-today" class="on">
     <div class="days" id="dayPicker"></div>
@@ -269,11 +279,6 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
       <div class="legend">Tick the last box once everyone knows. Changed your mind? Tap again to change it, then send "My week".</div>
     </div>
     <div class="card">
-      <h3>Text my move</h3>
-      <p>Ready-made messages. Tap WhatsApp and pick the family chat, or Text, or Copy and paste it anywhere.</p>
-      <div id="texts"></div>
-    </div>
-    <div class="card">
       <h3>Reminder times</h3>
       <p>When reminders are on, the app sends these. Leave reminders are for mornings from Pez's (Ashwell station). You can also set them as backup alarms.</p>
       <div id="alarms"></div>
@@ -282,6 +287,40 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
       <h3>This week's XP</h3>
       <p>Pink bars are full clears (+50 bonus).</p>
       <div class="bars" id="bars"></div>
+    </div>
+  </section>
+  <section id="v-tools">
+    <div class="card">
+      <h3>Live trains</h3>
+      <p>Real times, delays and platforms from National Rail.</p>
+      <div class="acts">
+        <a class="chip go" target="_blank" rel="noopener" href="https://www.nationalrail.co.uk/live-trains/departures/ashwell-morden/cambridge-south/">Ashwell to Cambridge South</a>
+        <a class="chip go" target="_blank" rel="noopener" href="https://www.nationalrail.co.uk/live-trains/departures/cambridge-south/ashwell-morden/">Cambridge South to Ashwell</a>
+      </div>
+      <p class="small" id="trainToday" style="margin:8px 0 0"></p>
+    </div>
+    <div class="card">
+      <h3>College timetable</h3>
+      <div class="daytabs" id="ttDays"></div>
+      <div id="ttBody"></div>
+    </div>
+    <div class="card">
+      <h3>My calendar</h3>
+      <p>Put lessons, rooms, trains, football, work, homework due dates and the exam into the iPhone Calendar. It updates by itself every few hours.</p>
+      <div class="acts" id="calActs"><span class="small">Sign in to get the link.</span></div>
+      <p class="small" style="margin:8px 0 0">On iPhone: tap the button, then Subscribe. Homework you add to the Quest log shows up on its due date.</p>
+    </div>
+    <div class="card">
+      <h3>Number 17 bus</h3>
+      <p>Hay Street (Craft Way) to Royston and Cambridge. No Sunday buses.</p>
+      <div class="daytabs" id="busPick"></div>
+      <div id="busBody"></div>
+      <p class="small" style="margin:8px 0 0">From the A2B timetable of 1 Sept 2025. Check before you rely on it: A2B 0800 001 6255.</p>
+    </div>
+    <div class="card">
+      <h3>Text my move</h3>
+      <p>Ready-made messages. Tap WhatsApp and pick the family chat, or Text, or Copy and paste it anywhere.</p>
+      <div id="texts"></div>
     </div>
   </section>
   <section id="v-trophies">
@@ -734,7 +773,55 @@ function renderTrophies(){
   $("rewardEdit").innerHTML=isOwner?'<div class="addr"><input class="pts" id="rwP" type="number" inputmode="numeric" placeholder="XP"><input class="rt" id="rwT" placeholder="Reward, e.g. pick the takeaway"><button id="rwAdd">Add</button></div>':"";
 }
 
-function renderAll(){renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
+
+/* ---------- tools ---------- */
+let calUrl=null,ttSel=null,busSel="wk-in";
+const HOLS=[["2026-10-22","2026-11-01"],["2026-12-21","2027-01-03"],["2027-02-13","2027-02-21"],["2027-03-26","2027-04-11"],["2027-05-03","2027-05-03"],["2027-05-29","2027-06-06"]];
+const isHoliday=k=>HOLS.some(([a,b])=>k>=a&&k<=b);
+const LESSONS={1:[["09:00","10:30","Sport","G5"],["10:50","12:20","Business","G18"],["12:25","13:55","Psychology","G118"]],
+2:[["10:50","12:20","Study period 2",""],["13:05","14:35","Sport","G5"],["14:40","16:10","PlusTime",""]],
+3:[["10:50","12:20","Psychology","G118"],["13:05","14:35","Business","G18"],["14:40","16:10","PlusTime",""]],
+4:[["09:45","10:30","Tutorial","E2"],["10:50","12:20","Study period 3",""],["13:05","14:35","Progression Planning",""],["14:40","16:10","Psychology","G118"]],
+5:[["09:00","10:30","Business","G18"],["10:50","12:20","Sport","G5"],["13:05","14:35","Study period 1",""]]};
+const EVENING={1:"6-a-side, Baldock 8pm",4:"Football training, King James Royston 7pm"};
+const TRAINS={1:"8:18",2:"9:48",3:"9:48",4:"8:48",5:"8:18"};
+const BUS={
+"wk-in":{name:"Weekday to Cambridge",cols:["Hay St","Royston stn","Addenbrooke's","Drummer St"],rows:[["08:09","08:45","09:47","10:02",1],["09:56","10:41","11:40","11:55"],["11:56","12:28","13:27","13:42"],["14:21","14:53","-","15:52"],["16:21","16:53","-","17:55"]],
+ tip:"The 08:09 gets to college for Tue and Wed. It also reaches Royston station at 08:45 for the 08:48 train on a Thursday. No bus works for 9:00 on Mon or Fri."},
+"wk-out":{name:"Weekday home",cols:["Drummer St","Addenbrooke's","Royston stn","Hay St"],rows:[["08:25","-","09:14","09:42"],["-","10:15","11:14","11:42"],["11:55","12:12","13:14","13:46"],["14:15","14:32","15:34","16:02",1],["-","-","17:14","17:42"]],
+ tip:"Best after college: the 14:32 from Addenbrooke's (near Cambridge South). Later on, get the train to Royston for the 17:14."},
+"sat-in":{name:"Saturday to Cambridge",cols:["Leaves Hay St"],rows:[["09:56"],["11:56"],["14:21"],["16:21"]],tip:"Saturday buses only go as far as Fowlmere. Check before you set off."},
+"sat-out":{name:"Saturday home",cols:["Leaves Drummer St"],rows:[["08:25"],["10:00"],["11:55"],["14:15"],["16:02"]],tip:""}};
+function nowMins(){const t=new Date().toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});const [h,m]=t.split(":").map(Number);return h*60+m;}
+const toM=s=>{const [h,m]=s.split(":").map(Number);return h*60+m;};
+function renderTools(){
+  if(!$("ttDays"))return;
+  const tk=todayKey(),td=dow(tk),hol=isHoliday(tk);
+  if(ttSel===null)ttSel=(td>=1&&td<=5)?td:1;
+  const names=["","Mon","Tue","Wed","Thu","Fri"];
+  $("ttDays").innerHTML=[1,2,3,4,5].map(d=>'<button data-tt="'+d+'" class="'+(d===ttSel?"on":"")+'">'+names[d]+(d===td&&!hol?" ·":"")+'</button>').join("");
+  const isToday=ttSel===td&&!hol,nm=nowMins();
+  let h='<table class="tt"><tr><th>Time</th><th>Lesson</th><th>Room</th></tr>';
+  LESSONS[ttSel].forEach(l=>{const now=isToday&&nm>=toM(l[0])-5&&nm<toM(l[1]);h+='<tr class="'+(now?"now":"")+'"><td>'+l[0]+'-'+l[1]+'</td><td>'+esc(l[2])+'</td><td>'+(l[3]||"-")+'</td></tr>';});
+  h+='</table><p class="small" style="margin:0">Train from Ashwell: '+TRAINS[ttSel]+(EVENING[ttSel]?'. Evening: '+EVENING[ttSel]:'')+(ttSel===5?'. Business evidence due 9am.':'.')+(hol?' College holiday today.':'')+'</p>';
+  $("ttBody").innerHTML=h;
+  $("trainToday").textContent=(td>=1&&td<=5&&!hol)?"Today's train from Ashwell: the "+TRAINS[td]+".":"No college today.";
+  $("calActs").innerHTML=calUrl?'<a class="chip go" href="'+esc(calUrl)+'">Add to my iPhone calendar</a><span class="chip" data-calcopy="1">Copy link</span>':'<span class="small">Sign in to get the link.</span>';
+  const bk={"wk-in":"Weekday in","wk-out":"Weekday home","sat-in":"Sat in","sat-out":"Sat home"};
+  $("busPick").innerHTML=Object.keys(bk).map(k=>'<button data-bus="'+k+'" class="'+(k===busSel?"on":"")+'">'+bk[k]+'</button>').join("");
+  const b=BUS[busSel];
+  let bh='<table class="tt"><tr>'+b.cols.map(c=>'<th>'+c+'</th>').join("")+'</tr>';
+  b.rows.forEach(r=>{bh+='<tr class="'+(r[b.cols.length]?"best":"")+'">'+r.slice(0,b.cols.length).map(x=>'<td>'+x+'</td>').join("")+'</tr>';});
+  bh+='</table>'+(b.tip?'<p class="small" style="margin:0">'+esc(b.tip)+'</p>':'');
+  $("busBody").innerHTML=bh;
+}
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-tt],[data-bus],[data-calcopy]");if(!t)return;
+  if(t.dataset.tt){ttSel=+t.dataset.tt;renderTools();}
+  else if(t.dataset.bus){busSel=t.dataset.bus;renderTools();}
+  else if(t.dataset.calcopy&&calUrl){const u=calUrl.replace(/^webcal:/,"https:");(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>note("Link copied.",1500),()=>prompt("Copy this link",u));}
+});
+function renderAll(){renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
 
 /* ---------- saving ---------- */
 function note(t,ms){const n=$("note");n.textContent=t;n.style.display="block";clearTimeout(n._t);if(ms)n._t=setTimeout(()=>n.style.display="none",ms);}
@@ -916,7 +1003,7 @@ function applyDocs(docs){
 let loading=false;
 async function refresh(){
   if(!token||loading)return;loading=true;
-  try{const j=await api("state");vapid=j.vapid;mySubs=j.subs||0;me=Object.assign({},me||{},j.me);applyDocs(j.docs||{});renderAll();renderRem();}
+  try{const j=await api("state");vapid=j.vapid;mySubs=j.subs||0;calUrl=j.calUrl||null;me=Object.assign({},me||{},j.me);applyDocs(j.docs||{});renderAll();renderRem();}
   catch(e){if(e.status!==401)note("Can't reach the app just now. Your last ticks may not have saved.",4000);}
   loading=false;
 }

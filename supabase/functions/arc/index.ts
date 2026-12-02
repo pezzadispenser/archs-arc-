@@ -85,6 +85,60 @@ function remindersFor(k: string, where: string) {
   return out;
 }
 
+
+/* ---------- calendar feed (.ics) ---------- */
+const LESSONS: Record<number, [string, string, string, string][]> = {
+  1: [["09:00", "10:30", "Sport", "Room G5"], ["10:50", "12:20", "Business", "Room G18"], ["12:25", "13:55", "Psychology", "Room G118"]],
+  2: [["10:50", "12:20", "Study period 2", "Private study"], ["13:05", "14:35", "Sport", "Room G5"], ["14:40", "16:10", "PlusTime", "Private study"]],
+  3: [["10:50", "12:20", "Psychology", "Room G118"], ["13:05", "14:35", "Business", "Room G18"], ["14:40", "16:10", "PlusTime", "Private study"]],
+  4: [["09:45", "10:30", "Tutorial", "Room E2"], ["10:50", "12:20", "Study period 3", "Private study"], ["13:05", "14:35", "Progression Planning", "Private study"], ["14:40", "16:10", "Psychology", "Room G118"]],
+  5: [["09:00", "10:30", "Business", "Room G18"], ["10:50", "12:20", "Sport", "Room G5"], ["13:05", "14:35", "Study period 1", "Private study"]],
+};
+const TRAIN_ARR: Record<number, string> = { 1: "08:35", 2: "10:05", 3: "10:05", 4: "09:05", 5: "08:35" };
+const icsEsc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+const icsDT = (k: string, t: string) => k.replace(/-/g, "") + "T" + t.replace(":", "") + "00";
+function buildIcs(stay: Record<string, { where?: string }>, homework: { t: string; s?: string; due: string; done?: boolean }[]) {
+  const L: string[] = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Archs Arc//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "X-WR-CALNAME:Arch's Arc", "X-WR-TIMEZONE:Europe/London", "REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H",
+    "BEGIN:VTIMEZONE", "TZID:Europe/London",
+    "BEGIN:DAYLIGHT", "TZOFFSETFROM:+0000", "TZOFFSETTO:+0100", "TZNAME:BST", "DTSTART:19700329T010000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU", "END:DAYLIGHT",
+    "BEGIN:STANDARD", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0000", "TZNAME:GMT", "DTSTART:19701025T020000", "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU", "END:STANDARD",
+    "END:VTIMEZONE"];
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const ev = (uid: string, k: string, s: string, e: string, title: string, loc = "", desc = "") => {
+    L.push("BEGIN:VEVENT", "UID:" + uid + "@archs-arc", "DTSTAMP:" + stamp, "DTSTART;TZID=Europe/London:" + icsDT(k, s), "DTEND;TZID=Europe/London:" + icsDT(k, e), "SUMMARY:" + icsEsc(title));
+    if (loc) L.push("LOCATION:" + icsEsc(loc));
+    if (desc) L.push("DESCRIPTION:" + icsEsc(desc));
+    L.push("END:VEVENT");
+  };
+  const allDay = (uid: string, k: string, title: string, desc = "") => {
+    L.push("BEGIN:VEVENT", "UID:" + uid + "@archs-arc", "DTSTAMP:" + stamp, "DTSTART;VALUE=DATE:" + k.replace(/-/g, ""), "DTEND;VALUE=DATE:" + addDays(k, 1).replace(/-/g, ""), "SUMMARY:" + icsEsc(title), "TRANSP:TRANSPARENT");
+    if (desc) L.push("DESCRIPTION:" + icsEsc(desc));
+    L.push("END:VEVENT");
+  };
+  const today = londonNow().date;
+  for (let i = -7; i <= 70; i++) {
+    const k = addDays(today, i), d = dow(k);
+    const v = stay[k] || {};
+    const where = v.where === "pez" || v.where === "grace" || v.where === "dad" ? v.where : (weekType(k) === "dad" ? "dad" : "");
+    if (d >= 1 && d <= 5 && !isHoliday(k)) {
+      for (const [s, e, t, room] of LESSONS[d]) ev(k + "-" + t.replace(/\W/g, "").toLowerCase(), k, s, e, t, room + ", Long Road Sixth Form College");
+      if (where !== "dad" && where !== "grace") {
+        const m = MORNING[d];
+        ev(k + "-train", k, m.train.padStart(5, "0"), TRAIN_ARR[d], "Train " + m.train + " Ashwell to Cambridge South", "Ashwell & Morden station", "Leave the house by " + m.leave + ". Up by " + m.up + ".");
+      }
+      if (d === 5 && k <= "2027-01-08") ev(k + "-evid", k, "09:00", "09:15", "Business evidence due", "Room G18", "Flashcards, mind maps, practice questions, video notes or diary. Folder or Teams.");
+    }
+    if (d === 1) ev(k + "-6aside", k, "20:00", "21:00", "6-a-side", "Baldock");
+    if (d === 4) ev(k + "-training", k, "19:00", "20:00", "Football training", "King James Academy, Royston", "Be there before 7. Boots, shin pads, red top.");
+    if (d === 0) ev(k + "-work", k, "11:00", "16:00", "Work", "Between Buns");
+  }
+  allDay("2027-01-08-exam", "2027-01-08", "Business Unit 2 exam");
+  for (const h of homework || []) if (!h.done && h.due) allDay("hw-" + h.due + "-" + (h.t || "").replace(/\W/g, "").slice(0, 30).toLowerCase(), h.due, "Due: " + h.t + (h.s ? " (" + h.s + ")" : ""));
+  L.push("END:VCALENDAR");
+  return L.join("\r\n") + "\r\n";
+}
+
 async function secret(name: string) {
   const { data } = await SB.from("app_secrets").select("value").eq("name", name).maybeSingle();
   return data?.value as string | undefined;
@@ -128,6 +182,15 @@ Deno.serve(async (req) => {
       await SB.from("members").update({ failed: 0, locked_until: null }).eq("id", m.id);
       return json({ token: await makeToken(m), me: { id: m.id, name: m.name, role: m.role } });
     }
+    if (route === "cal" && req.method === "GET") {
+      const k = new URL(req.url).searchParams.get("k") || "";
+      if (!k || k !== (await secret("cal"))) return new Response("Not found", { status: 404, headers: CORS });
+      const { data } = await SB.from("docs").select("path, data").in("path", ["plan/stay", "log/homework"]);
+      const m: Record<string, any> = {};
+      (data || []).forEach((r) => (m[r.path] = r.data));
+      const body = buildIcs(m["plan/stay"]?.days || {}, m["log/homework"]?.items || []);
+      return new Response(body, { status: 200, headers: { ...CORS, "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "no-cache" } });
+    }
     if (route === "members" && req.method === "GET") {
       const { data } = await SB.from("members").select("id, name").order("id");
       return json({ members: data });
@@ -159,7 +222,9 @@ Deno.serve(async (req) => {
       const docs: Record<string, unknown> = {};
       (data || []).forEach((r) => (docs[r.path] = r.data));
       const { data: subs } = await SB.from("push_subs").select("endpoint").eq("member_id", me.id);
-      return json({ docs, me, vapid: await secret("vapid_public"), subs: (subs || []).length });
+      const calKey = await secret("cal");
+      const calUrl = calKey ? Deno.env.get("SUPABASE_URL")!.replace(/^https:/, "webcal:") + "/functions/v1/arc/cal?k=" + calKey : null;
+      return json({ docs, me, vapid: await secret("vapid_public"), subs: (subs || []).length, calUrl });
     }
     if (route === "save" && req.method === "POST") {
       const { path, data } = await req.json();
