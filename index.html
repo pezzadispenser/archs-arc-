@@ -206,6 +206,15 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
 .task.done .acts,.task.done .tip{display:none}
 .tip{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4;display:none}
 .tip.show{display:block}
+.job{display:flex;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+.job .jt{flex:1}.job .jt small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.job .jp{font:700 18px Rajdhani,sans-serif}
+.job button{border:0;background:var(--gold);color:#fff;font:700 12px Inter;padding:8px 10px}
+.job button.ok{background:#1f8f5a}.job button.x{background:transparent;color:var(--muted);padding:4px 6px}
+.job.wait .jt b{color:var(--violet)}.job.okd{opacity:.55}
+.jobform{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.jobform input,.jobform select{padding:9px;border:1px solid var(--line);background:#0f0e17;color:inherit;font:13px Inter;border-radius:8px}
+.jobform .jtx{flex:1 1 100%}.jobform .jpay{width:90px}.jobform .jdue{flex:1}
+.jobform button{border:0;background:var(--gold);color:#fff;font:700 13px Inter;padding:9px 14px;border-radius:8px}
 .pay{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
 .pay:first-of-type{border-top:0}
 .pay .pw{flex:1}
@@ -324,6 +333,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
     </div>
   </section>
   <section id="v-trophies">
+    <div class="card" id="jobCard"><h3>Jobs board</h3><p id="jobIntro"></p><div id="jobList"></div><div id="jobAdd"></div></div>
     <div class="card" id="payCard"><h3>Pay day</h3><p id="payIntro"></p><div id="payList"></div></div>
     <div class="card"><h3>Achievements</h3><p>Earned by keeping it going, not by one big day.</p><div class="badges" id="badges"></div></div>
     <div class="card"><h3>Weekly pot</h3><p>Up to £20 a week, earned by XP from Monday to Sunday. It resets every Monday. Cash, or put it towards something bigger.</p><div class="tiers" id="tiers"></div><p id="potLast" style="margin:0"></p></div>
@@ -493,6 +503,7 @@ let stay={};      // key -> {where:"pg"|"dad", told:bool}
 let rewards=[];   // [{pts,text}]
 let homework=[];  // [{id,t,s,due,steps:[{t,due,d}],done,doneOn}]
 let ideas=[];
+let jobs=[];      // [{id,t,pay,due,st:"open"|"done"|"ok",on,by,doneOn,okOn,okBy}]
 let paid={};     // monday -> {amt, on, by}     // [{t}]
 let isOwner=false;
 const dirty={};
@@ -720,10 +731,13 @@ function weekXP(mon){
   return p;
 }
 function potFor(xp){let a=0;TIERS.forEach(t=>{if(xp>=t[0])a=t[1];});return a;}
+function jobsFor(mon){const end=addDays(mon,6);return jobs.filter(j=>j.st==="ok"&&j.doneOn>=mon&&j.doneOn<=end).reduce((a,j)=>a+(+j.pay||0),0);}
+function weekMoney(mon){const xp=weekXP(mon),pot=potFor(xp),jb=jobsFor(mon);return {xp:xp,pot:pot,jobs:jb,amt:pot+jb};}
+const gbp=n=>"£"+(Math.round(n*100)%100?n.toFixed(2):String(Math.round(n)));
 function renderPot(){
-  const mon=mondayOf(todayKey()),xp=weekXP(mon),amt=potFor(xp),nx=TIERS.find(t=>xp<t[0]);
-  $("potAmt").textContent="£"+amt;
-  $("potTxt").textContent=(nx?"This week's pot · "+(nx[0]-xp)+" XP to £"+nx[1]:"This week's pot · maxed out")+(isOwner&&owedTotal()>0?" · £"+owedTotal()+" to pay":"");
+  const mon=mondayOf(todayKey()),wm=weekMoney(mon),xp=wm.xp,nx=TIERS.find(t=>xp<t[0]),open=jobs.filter(j=>j.st==="open").length,chk=jobs.filter(j=>j.st==="done").length;
+  $("potAmt").textContent=gbp(wm.amt);
+  $("potTxt").textContent=(nx?"This week's pot · "+(nx[0]-xp)+" XP to £"+nx[1]:"This week's pot · maxed out")+(open&&!isOwner?" · "+open+" job"+(open>1?"s":"")+" open":"")+(isOwner&&chk?" · "+chk+" job"+(chk>1?"s":"")+" to check":"")+(isOwner&&owedTotal()>0?" · "+gbp(owedTotal())+" to pay":"");
   $("tiers").innerHTML=TIERS.map(t=>'<div class="'+(xp>=t[0]?"got":"")+'"><b>£'+t[1]+'</b>'+t[0]+' XP</div>').join("");
   const lm=addDays(mon,-7),lx=weekXP(lm);
   $("potLast").textContent="This week so far: "+xp+" XP. Last week: "+lx+" XP, £"+potFor(lx)+" earned.";
@@ -734,19 +748,20 @@ function payWeeks(){
   const ks=Object.keys(days).sort();const cur=mondayOf(todayKey());
   if(!ks.length)return {rows:[],cur:cur};
   const rows=[];let m=mondayOf(ks[0]);
-  while(m<cur){const xp=weekXP(m);rows.push({m:m,xp:xp,amt:potFor(xp),p:paid[m]});m=addDays(m,7);}
+  while(m<cur){const w=weekMoney(m),pa=paid[m]?(+paid[m].amt||0):0;rows.push({m:m,xp:w.xp,pot:w.pot,jobs:w.jobs,amt:w.amt,p:paid[m],owed:Math.max(0,w.amt-pa)});m=addDays(m,7);}
   return {rows:rows.reverse(),cur:cur};
 }
-function owedTotal(){return payWeeks().rows.filter(r=>r.amt>0&&!r.p).reduce((a,r)=>a+r.amt,0);}
+function owedTotal(){return payWeeks().rows.reduce((a,r)=>a+r.owed,0);}
 function renderPay(){
-  const w=payWeeks(),cx=weekXP(w.cur),owed=owedTotal(),isP=isOwner;
-  $("payIntro").innerHTML=(owed>0?'<span class="owedsum">£'+owed+'</span> to pay. ':'Nothing owed right now. ')+
+  const w=payWeeks(),cw=weekMoney(w.cur),owed=owedTotal(),isP=isOwner;
+  $("payIntro").innerHTML=(owed>0?'<span class="owedsum">'+gbp(owed)+'</span> to pay. ':'Nothing owed right now. ')+'XP pot plus any approved jobs. '+
     'Each week closes at midnight on Sunday. '+(isP?'Tap Mark paid once you\'ve handed it over.':'Pez marks it paid once it\'s handed over.');
-  let h='<div class="pay"><div class="pw"><b>This week</b> (in progress)<small>'+weekLabel(w.cur)+' · '+cx+' XP so far</small></div><div class="pa">£'+potFor(cx)+'</div></div>';
+  let h='<div class="pay"><div class="pw"><b>This week</b> (in progress)<small>'+weekLabel(w.cur)+' · '+cw.xp+' XP so far'+(cw.jobs?' · jobs '+gbp(cw.jobs):'')+'</small></div><div class="pa">'+gbp(cw.amt)+'</div></div>';
   w.rows.forEach(r=>{
-    const st=r.amt===0?"zero":(r.p?"done":"owed");
-    h+='<div class="pay '+st+'"><div class="pw"><b>'+weekLabel(r.m)+'</b><small>'+r.xp+' XP · '+(r.amt===0?"no payout (under 500 XP)":r.p?"paid "+niceDate(r.p.on)+(r.p.by?" by "+esc(r.p.by):""):"not paid yet")+'</small></div><div class="pa">£'+r.amt+'</div>'+
-      (isP&&r.amt>0?(r.p?'<button class="undo" data-unpay="'+r.m+'">Undo</button>':'<button data-pay="'+r.m+'">Mark paid</button>'):'')+'</div>';
+    const st=r.amt===0?"zero":(r.owed>0?"owed":"done");
+    const bits=r.xp+' XP'+(r.jobs?' · pot '+gbp(r.pot)+' + jobs '+gbp(r.jobs):'')+' · '+(r.amt===0?"no payout":r.owed===0?"paid "+niceDate(r.p.on)+(r.p.by?" by "+esc(r.p.by):""):r.p?gbp(r.owed)+" still to pay (job approved after pay day)":"not paid yet");
+    h+='<div class="pay '+st+'"><div class="pw"><b>'+weekLabel(r.m)+'</b><small>'+bits+'</small></div><div class="pa">'+gbp(r.amt)+'</div>'+
+      (isP&&r.amt>0?(r.owed===0?'<button class="undo" data-unpay="'+r.m+'">Undo</button>':'<button data-pay="'+r.m+'">Mark paid</button>'):'')+'</div>';
   });
   $("payList").innerHTML=h;
 }
@@ -821,7 +836,45 @@ document.addEventListener("click",e=>{
   else if(t.dataset.bus){busSel=t.dataset.bus;renderTools();}
   else if(t.dataset.calcopy&&calUrl){const u=calUrl.replace(/^webcal:/,"https:");(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>note("Link copied.",1500),()=>prompt("Copy this link",u));}
 });
-function renderAll(){renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
+
+/* ---------- jobs board ---------- */
+function renderJobs(){
+  if(!$("jobList"))return;
+  const isP=isOwner,cut=addDays(todayKey(),-14);
+  const list=jobs.filter(j=>j.st!=="ok"||(j.okOn||"")>=cut).slice().sort((a,b)=>({done:0,open:1,ok:2}[a.st]-{done:0,open:1,ok:2}[b.st]));
+  $("jobIntro").textContent=isP?"Add one-off jobs with a price. Archie ticks them off, you check and approve, and the money goes on that week's pay.":"Extra jobs from Pez, Grace, Dad or Luce. Each one pays cash on top of your XP pot once a parent has checked it.";
+  $("jobList").innerHTML=list.length?list.map(j=>{
+    const sub=j.st==="open"?("Added by "+esc(j.by||"a parent")+(j.due?" · do by "+niceDate(j.due):"")):j.st==="done"?"Done "+niceDate(j.doneOn)+", waiting for a parent to check":"Approved by "+esc(j.okBy||"")+", on the pay for "+niceDate(mondayOf(j.doneOn));
+    let btn="";
+    if(j.st==="open")btn=isP?'<button class="x" data-jdel="'+j.id+'">Remove</button>':'<button data-jdone="'+j.id+'">Done it</button>';
+    else if(j.st==="done")btn=isP?'<button class="ok" data-jok="'+j.id+'">Approve</button><button class="x" data-jback="'+j.id+'">Not yet</button>':'<button class="x" data-jback="'+j.id+'">Undo</button>';
+    else if(isP)btn='<button class="x" data-junok="'+j.id+'">Undo</button>';
+    return '<div class="job '+(j.st==="done"?"wait":j.st==="ok"?"okd":"")+'"><div class="jt"><b>'+esc(j.t)+'</b><small>'+sub+'</small></div><div class="jp">'+gbp(+j.pay||0)+'</div>'+btn+'</div>';
+  }).join(""):'<p style="margin:0">No jobs on the board right now.</p>';
+  $("jobAdd").innerHTML=isP?'<div class="jobform"><input class="jtx" id="jobT" maxlength="70" placeholder="e.g. Wash the car, inside and out"><input class="jpay" id="jobP" type="number" inputmode="decimal" min="0.5" step="0.5" placeholder="£"><input class="jdue" id="jobD" type="date" title="Do by (optional)"><button id="jobGo">Add job</button></div>':'';
+}
+function saveJobs(){persist("jobs/board",()=>({items:jobs}));}
+function nudge(kind,j){api("nudge",{method:"POST",body:{kind:kind,text:j.t,pay:j.pay}}).catch(()=>{});}
+$("jobCard").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  const who=(me&&me.name)||"";
+  if(b.id==="jobGo"){
+    const t=$("jobT").value.trim(),pay=Math.round(parseFloat($("jobP").value)*2)/2;
+    if(!t||!(pay>0)){note("Add what the job is and how much it pays.",2500);return;}
+    const j={id:Date.now().toString(36),t:t,pay:pay,due:$("jobD").value||"",st:"open",on:todayKey(),by:who};
+    jobs=jobs.concat([j]);renderAll();saveJobs();nudge("job-new",j);note("Job added. Archie gets a reminder.",2000);return;
+  }
+  const id=b.dataset.jdone||b.dataset.jok||b.dataset.jback||b.dataset.jdel||b.dataset.junok;if(!id)return;
+  const j=jobs.find(x=>x.id===id);if(!j)return;
+  jobs=jobs.map(x=>Object.assign({},x));const k=jobs.find(x=>x.id===id);
+  if(b.dataset.jdone){k.st="done";k.doneOn=todayKey();nudge("job-done",k);note("Nice. A parent will check it and add "+gbp(+k.pay)+" to this week.",2500);}
+  else if(b.dataset.jok){k.st="ok";k.okOn=todayKey();k.okBy=who;}
+  else if(b.dataset.jback){k.st="open";delete k.doneOn;}
+  else if(b.dataset.junok){k.st="done";delete k.okOn;delete k.okBy;}
+  else if(b.dataset.jdel){jobs=jobs.filter(x=>x.id!==id);}
+  renderAll();saveJobs();
+});
+function renderAll(){renderJobs();renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
 
 /* ---------- saving ---------- */
 function note(t,ms){const n=$("note");n.textContent=t;n.style.display="block";clearTimeout(n._t);if(ms)n._t=setTimeout(()=>n.style.display="none",ms);}
@@ -900,7 +953,7 @@ $("potBar").addEventListener("click",()=>{showTab("trophies");});
 $("payList").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b||!isOwner)return;
   paid=Object.assign({},paid);
-  if(b.dataset.pay){const xp=weekXP(b.dataset.pay);paid[b.dataset.pay]={amt:potFor(xp),xp:xp,on:todayKey(),by:(me&&me.name)||""};}
+  if(b.dataset.pay){const w=weekMoney(b.dataset.pay);paid[b.dataset.pay]={amt:w.amt,xp:w.xp,jobs:w.jobs,on:todayKey(),by:(me&&me.name)||""};}
   else if(b.dataset.unpay){delete paid[b.dataset.unpay];}
   renderPay();renderPot();
   persist("config/rewards",()=>({items:rewards,paid:paid}));
@@ -998,6 +1051,7 @@ function applyDocs(docs){
   if(!dirty["plan/stay"])stay=(docs["plan/stay"]&&docs["plan/stay"].days)||{};
   if(!dirty["log/homework"])homework=(docs["log/homework"]&&docs["log/homework"].items)||[];
   if(!dirty["ideas/list"])ideas=(docs["ideas/list"]&&docs["ideas/list"].items)||[];
+  if(!dirty["jobs/board"])jobs=(docs["jobs/board"]&&docs["jobs/board"].items)||[];
   if(!dirty["config/rewards"]){rewards=(docs["config/rewards"]&&docs["config/rewards"].items)||[];paid=(docs["config/rewards"]&&docs["config/rewards"].paid)||{};}
 }
 let loading=false;

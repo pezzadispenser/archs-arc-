@@ -163,7 +163,19 @@ async function pushTo(memberId: string, payload: { title: string; body: string; 
   return sent;
 }
 
-const PATH_OK = /^(days\/\d{4}-\d{2}-\d{2}|plan\/stay|log\/homework|ideas\/list|config\/rewards)$/;
+const PATH_OK = /^(days\/\d{4}-\d{2}-\d{2}|plan\/stay|log\/homework|ideas\/list|config\/rewards|jobs\/board)$/;
+type Job = { id: string; t: string; pay: number; st: string; doneOn?: string };
+// Archie can only tick jobs done or undo that. He can't add, remove, re-price or approve.
+function jobsOk(before: Job[], after: Job[]) {
+  if (!Array.isArray(after) || before.length !== after.length) return false;
+  const b = new Map(before.map((j) => [j.id, j]));
+  return after.every((a) => {
+    const o = b.get(a.id);
+    if (!o || o.t !== a.t || o.pay !== a.pay) return false;
+    if (o.st === a.st) return true;
+    return (o.st === "open" && a.st === "done") || (o.st === "done" && a.st === "open");
+  });
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -230,6 +242,10 @@ Deno.serve(async (req) => {
       const { path, data } = await req.json();
       if (!PATH_OK.test(String(path))) return json({ error: "Bad path" }, 400);
       if (String(path).startsWith("config/") && me.role !== "parent") return json({ error: "Parents only" }, 403);
+      if (path === "jobs/board" && me.role !== "parent") {
+        const { data: cur } = await SB.from("docs").select("data").eq("path", "jobs/board").maybeSingle();
+        if (!jobsOk(((cur?.data as { items?: Job[] })?.items) || [], (data as { items?: Job[] })?.items as Job[])) return json({ error: "Only a parent can add, change or approve jobs" }, 403);
+      }
       if (typeof data !== "object" || data === null || JSON.stringify(data).length > 200000) return json({ error: "Bad data" }, 400);
       const { error } = await SB.from("docs").upsert({ path, data, updated_at: new Date().toISOString(), updated_by: me.id });
       if (error) return json({ error: error.message }, 500);
@@ -245,6 +261,17 @@ Deno.serve(async (req) => {
       const { endpoint } = await req.json();
       await SB.from("push_subs").delete().eq("endpoint", String(endpoint || "")).eq("member_id", me.id);
       return json({ ok: true });
+    }
+    if (route === "nudge" && req.method === "POST") {
+      const { kind, text, pay } = await req.json();
+      const t = String(text || "").slice(0, 80), money = Number(pay) > 0 ? " (£" + Number(pay) + ")" : "";
+      let n = 0;
+      if (kind === "job-new" && me.role === "parent") n = await pushTo("archie", { title: "New job on the board", body: t + money, tag: "job" });
+      if (kind === "job-done" && me.role !== "parent") {
+        const { data: ps } = await SB.from("members").select("id").eq("role", "parent");
+        for (const x of ps || []) n += await pushTo(x.id, { title: "Job done, check it", body: t + money, tag: "jobdone" });
+      }
+      return json({ ok: true, sent: n });
     }
     if (route === "testpush" && req.method === "POST") {
       const n = await pushTo(me.id, { title: "Arch's Arc", body: "Reminders are on. You're all set.", tag: "test" });
