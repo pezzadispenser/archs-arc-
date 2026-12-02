@@ -223,6 +223,10 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
 .qrow{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:12px}.qrow span{flex:1}.qrow b{width:64px;text-align:right}
 .qrow .qb{width:70px;height:6px;background:#2a2740;border-radius:3px;overflow:hidden}.qrow .qb i{display:block;height:100%;background:var(--green)}
 .qrow.low .qb i{background:#ff3d6e}
+.chk{margin-top:5px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}.chk span:before{content:"\2022  "}
+.task.done .chk{text-decoration:line-through}
+.dadnote{background:rgba(155,123,255,.12);border:1px solid rgba(155,123,255,.35);border-radius:10px;padding:10px 12px;font-size:13px;margin:0 0 10px}
+.dadnote a{color:inherit;text-decoration:underline}
 .qjobs{margin-bottom:12px}.qjobs h3 .small{font:500 11px Inter;margin-left:6px;text-transform:none;letter-spacing:0}
 .qjobs .job button{margin-left:4px}
 .sec.bonus{border-style:dashed}
@@ -477,7 +481,19 @@ const CHORE_IDS={"thu-binsin":1,"sun-room":1,"sun-cook":1};
 const isChore=(sec,t)=>sec==="House jobs"||CHORE_IDS[t.id]||/-wash$/.test(t.id);
 function daySecs(k){
   const w=typeof whereOf==="function"?whereOf(k):"",away=w==="grace"||w==="dad",done=(days[k]&&days[k].done)||{};
-  return PLAN[dow(k)].secs.map(sec=>[sec[0],sec[1].filter(t=>!(away&&isChore(sec[0],t)&&!done[t.id]))]).filter(sec=>sec[1].length);
+  return PLAN[dow(k)].secs.map(sec=>[sec[0],(sec[0]==="Before bed"?mergeBed(k,sec[1]):sec[1]).filter(t=>!(away&&isChore(sec[0],t)&&!done[t.id]))]).filter(sec=>sec[1].length);
+}
+const READY_FROM="2026-12-03";
+function mergeBed(k,list){
+  if(k<READY_FROM)return list;
+  const isPart=t=>/-(bag|clothes|foot|alarm)$/.test(t.id);
+  const partsL=list.filter(isPart);
+  if(partsL.length<2)return list;
+  const p=["sun","mon","tue","wed","thu","fri","sat"][dow(k)];
+  const r=T(p+"-ready","Ready for tomorrow",partsL.reduce((a,t)=>a+t.p,0));
+  r.list=partsL.map(t=>t.text);
+  if(partsL.some(t=>/-foot$/.test(t.id))){r.acts=["tip"];r.tip="If your kit is at the other house, sort it tonight: ask for it to come over, or pack it at the swap.";}
+  return list.filter(t=>!isPart(t)).concat([r]);
 }
 function dayTasks(k){const out=[];daySecs(k).forEach(s=>s[1].forEach(t=>out.push(t)));return out;}
 /* ---------- shortcuts and help on quests ---------- */
@@ -623,6 +639,8 @@ function dueSoFar(k){
     if(now>=due)sec[1].forEach(t=>{b++;if(done0[t.id]&&!xs[t.id])a++;});});
   return {a:a,b:b};
 }
+const DADNOTE="Dad's week, but you're at Pez's. Pez has his own plans on these weeks, so lifts might be patchy. Check with Pez, and have the bus or train as back-up.";
+function dadNote(k){return whereOf(k)==="pez"&&weekType(k)==="dad";}
 function renderToday(){
   const tk=todayKey(), mon=mondayOf(selKey);
   let h="";
@@ -650,13 +668,14 @@ function renderToday(){
   const done={};Object.keys(done0).forEach(q=>{if(done0[q]&&!xs[q])done[q]=true;});
   let out="";
   const wh=whereOf(selKey);
+  if(dadNote(selKey))out+='<div class="dadnote">'+DADNOTE+' <a href="#" data-gotools="1">Bus and train times</a></div>';
   if(wh==="grace"||wh==="dad")out+='<p class="small" style="margin:0 0 8px">At '+(wh==="grace"?"Grace's":"Dad's")+': house jobs are off today.</p>';
   daySecs(selKey).forEach(sec=>{
     const got=sec[1].filter(t=>done[t.id]).length;
     out+='<div class="sec'+(sec[0]==="Bonus"?" bonus":"")+'"><h3>'+(sec[0]==="Bonus"?"Bonus: gym, any day":esc(sec[0])+' quests')+'<span>'+(sec[0]==="Bonus"?"+25 XP":got+'/'+sec[1].length)+'</span></h3>';
     sec[1].forEach(t=>{
       const sx=xs[t.id];
-      out+='<div class="task '+(done[t.id]?"done ":"")+(sx?"struck ":"")+(t.key?"key ":"")+(editable?"":"locked")+'" data-id="'+t.id+'"><div class="box"></div><div class="txt">'+esc(t.text)+(sx?'<div class="sx">Taken back by '+esc(sx.by||"a parent")+': didn\'t happen</div>':chipsFor(t))+'</div><div class="p">'+(sx?"0":"+"+t.p)+'</div></div>';
+      out+='<div class="task '+(done[t.id]?"done ":"")+(sx?"struck ":"")+(t.key?"key ":"")+(editable?"":"locked")+'" data-id="'+t.id+'"><div class="box"></div><div class="txt">'+esc(t.text)+(t.list?'<div class="chk">'+t.list.map(x=>'<span>'+esc(x)+'</span>').join("")+'</div>':'')+(sx?'<div class="sx">Taken back by '+esc(sx.by||"a parent")+': didn\'t happen</div>':chipsFor(t))+'</div><div class="p">'+(sx?"0":"+"+t.p)+'</div></div>';
     });
     out+="</div>";
   });
@@ -673,7 +692,7 @@ function renderWeek(){
     const k=addDays(tk,i),v=stay[k]||{},wt=weekType(k),w=whereOf(k);
     if(wt!==lastType){h+='<div class="wk">'+(wt==="us"?"Week with Pez or Grace":"Week at Dad & Luce's")+'</div>';lastType=wt;}
     const changed=v.where&&((wt==="dad"&&v.where!=="dad")||(wt==="us"&&v.where==="dad"));
-    const usual=wt==="dad"?(changed?"Change from the usual Dad week":"Usual: Dad's week"):(w?(changed?"Change from the usual":"Your week"):"Your week: pick Pez's or Grace's");
+    const usual=wt==="dad"?(changed?(w==="pez"?"Dad's week at Pez's: lifts might be patchy, check with Pez":"Change from the usual Dad week"):"Usual: Dad's week"):(w?(changed?"Change from the usual":"Your week"):"Your week: pick Pez's or Grace's");
     h+='<div class="stay'+(wt==="us"&&!w?" pick":"")+'" data-k="'+k+'"><div><b>'+SHORT[dow(k)]+'</b> '+parts(k)[2]+'</div>'+
       '<button class="pez '+(w==="pez"?"on":"")+'" data-w="pez">Pez</button>'+
       '<button class="grace '+(w==="grace"?"on":"")+'" data-w="grace">Grace</button>'+
@@ -986,7 +1005,7 @@ async function loadInsights(){
   try{ins=await api("insights");renderInsights();}catch(e){if($("insGlance"))$("insGlance").innerHTML='<p class="small">Couldn\'t load just now.</p>';}
   insLoading=false;
 }
-function qText(k,id){if(id==="focus")return "25 min training session";const t=tasksFor(dow(k)).find(x=>x.id===id);return t?t.text:id;}
+function qText(k,id){if(id==="focus")return "25 min training session";const t=dayTasks(k).find(x=>x.id===id)||tasksFor(dow(k)).find(x=>x.id===id);return t?t.text:id;}
 function insTicks(k){
   // latest archie tick per quest for day k, from the server log
   const m={};(ins.log||[]).forEach(r=>{if(r.day!==k||r.action==="open")return;if(r.action==="tick")m[r.quest]={at:r.at,by:r.by};else if(r.action==="untick")delete m[r.quest];});
@@ -1127,6 +1146,7 @@ document.querySelector(".tabs").addEventListener("click",e=>{
   document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id==="v-"+b.dataset.v));
   if(b.dataset.v==="insights")loadInsights();
 });
+document.addEventListener("click",e=>{const a=e.target.closest("[data-gotools]");if(!a)return;e.preventDefault();showTab("tools");window.scrollTo({top:0});});
 $("dayPicker").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;selKey=b.dataset.k;renderToday();});
 $("secs").addEventListener("click",e=>{
   const chip=e.target.closest(".chip");
