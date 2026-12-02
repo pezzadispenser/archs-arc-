@@ -355,6 +355,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
     <div class="card"><h3>Worth a look</h3><p>Ticks that don't add up. Ticks are timed by the server from 2 Dec, so they can't be faked.</p><div id="insFlags"></div></div>
     <div class="card"><h3>Day by day</h3><p>Tap a day to see each quest, when it was ticked and by whom. If something didn't happen, tap "Didn't happen": the XP comes off and Archie gets told.</p><div id="insDays"></div></div>
     <div class="card"><h3>Quest by quest</h3><p>Last 4 weeks. How often each quest gets ticked when it's on the list.</p><div id="insQuests"></div></div>
+    <div class="card"><h3>Tools and timer</h3><p>What he taps, from 2 Dec. The timer counts finished sessions from the start.</p><div id="insUse"></div></div>
     <div class="card"><h3>Week by week</h3><div id="insWeeks"></div></div>
   </section>
   <section id="v-trophies">
@@ -703,7 +704,7 @@ function finishFocus(){
   focusEnd=0;try{localStorage.removeItem("archFocusEnd");}catch(e){}
   const k=todayKey();const d=days[k]?Object.assign({},days[k]):{done:{}};
   d.done=Object.assign({},d.done);d.focus=(d.focus||0)+1;days[k]=d;
-  confetti();banner("SESSION CLEAR","25 minutes done. +20 XP.");
+  confetti();banner("SESSION CLEAR","25 minutes done. +20 XP.");track("Timer: finished");
   renderAll();saveDay(k);
 }
 setInterval(()=>{if(focusEnd){if(Date.now()>=focusEnd)finishFocus();else renderFocus();}},1000);
@@ -866,6 +867,32 @@ document.addEventListener("click",e=>{
   else if(t.dataset.calcopy&&calUrl){const u=calUrl.replace(/^webcal:/,"https:");(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>note("Link copied.",1500),()=>prompt("Copy this link",u));}
 });
 
+
+/* ---------- usage tracking (Archie only) ---------- */
+const lastEv={};
+function track(ev){
+  if(!me||me.role!=="archie"||!token||!ev)return;
+  const now=Date.now();if(lastEv[ev]&&now-lastEv[ev]<20000)return;lastEv[ev]=now;
+  try{fetch(API+"/track",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json","x-arc-token":token},body:JSON.stringify({ev:ev})}).catch(()=>{});}catch(e){}
+}
+const TAB_NAMES={today:"Quests",log:"Log",week:"Week",tools:"Tools",trophies:"Rewards"};
+document.addEventListener("click",e=>{
+  const t=e.target;if(!t||!t.closest)return;
+  let ev="";const lab=el=>(el.textContent||"").trim().replace(/\s+/g," ").slice(0,40);
+  const tab=t.closest(".tabs button");if(tab&&tab.dataset.v!=="today")ev="Opened "+(TAB_NAMES[tab.dataset.v]||tab.dataset.v)+" tab";
+  if(t.closest("#fGo"))ev="Timer: started";
+  else if(t.closest("#fStop"))ev="Timer: stopped early";
+  const chip=t.closest("#secs .chip");
+  if(chip){if(chip.dataset.act==="timer")ev="Timer: started";else if(chip.dataset.act!=="tip")ev="Quest shortcut: "+lab(chip);else ev="Quest shortcut: Help";}
+  const tx=t.closest("#texts a, #texts button[data-copy]");
+  if(tx){const q=tx.closest(".qt"),title=q&&q.querySelector("b")?lab(q.querySelector("b")):"message";ev="Text my move: "+title+" ("+(tx.classList.contains("wa")?"WhatsApp":tx.tagName==="A"?"Text":"Copy")+")";}
+  const tl=t.closest("#v-tools a.chip");if(tl)ev="Tools: "+lab(tl);
+  if(t.closest("[data-tt]"))ev="Tools: Timetable";
+  if(t.closest("[data-bus]"))ev="Tools: Bus times";
+  if(t.closest("[data-calcopy]"))ev="Tools: Calendar link copied";
+  if(t.closest("#jobCard [data-jdone]"))ev="Jobs: marked a job done";
+  if(ev)track(ev);
+},true);
 /* ---------- jobs board ---------- */
 function renderJobs(){
   if(!$("jobList"))return;
@@ -990,6 +1017,20 @@ function renderInsights(){
   let wh='';for(let i=0;i<6;i++){const m=addDays(mon,-7*i);if(m<mondayOf(start))break;const w=weekMoney(m);let u=0;for(let j=0;j<7;j++){const k=addDays(m,j);if(k<=tk&&score(k).n>0)u++;}
     wh+='<div class="qrow"><span>'+(i===0?"This week":weekLabel(m))+'<br><small class="small">'+u+' days used</small></span><div class="qb"><i style="width:'+Math.min(100,Math.round(w.xp/11.5))+'%"></i></div><b>'+w.xp+' XP<br>'+gbp(w.amt)+'</b></div>';}
   $("insWeeks").innerHTML=wh;
+  // tools and timer
+  const use=(ins.log||[]).filter(r=>r.action==="use"&&r.by==="archie"),wk=addDays(tk,-6),f14=addDays(tk,-13);
+  const tStart=use.filter(r=>r.quest==="Timer: started"&&r.day>=f14),tStop=use.filter(r=>r.quest==="Timer: stopped early"&&r.day>=f14);
+  let fin14=0;for(let i=0;i<14;i++){const k=addDays(tk,-i);fin14+=(days[k]&&days[k].focus)||0;}
+  let finAll=0;Object.keys(days).forEach(k=>finAll+=(days[k].focus||0));
+  const lastFin=(ins.log||[]).filter(r=>r.quest==="focus"&&r.action==="tick").pop();
+  let uh='<div class="glance"><div><b>'+fin14+'</b><small>Timer sessions finished, last 2 weeks ('+finAll+' in all)</small></div><div><b>'+tStart.length+'</b><small>Timers started, last 2 weeks</small></div>'+
+    '<div><b>'+tStop.length+'</b><small>Stopped early</small></div><div><b>'+(lastFin?SHORT[dow(dayOfIso(lastFin.at))]+' '+hhmm(lastFin.at):"-")+'</b><small>Last finished session</small></div></div>';
+  const tmr=[];for(let i=0;i<14;i++){const k=addDays(tk,-i),f=(days[k]&&days[k].focus)||0,st=use.filter(r=>r.day===k&&r.quest==="Timer: started").map(r=>hhmm(r.at));if(f||st.length)tmr.push('<div class="qrow"><span>'+SHORT[dow(k)]+' '+niceDate(k)+(st.length?'<br><small class="small">started '+st.join(", ")+'</small>':'')+'</span><b>'+f+' done</b></div>');}
+  uh+='<p class="small" style="margin:10px 0 4px"><b>Timer by day</b></p>'+(tmr.join("")||'<p class="small" style="margin:0">No sessions in the last 2 weeks.</p>');
+  const cnt={};use.filter(r=>r.day>=f14&&r.quest.indexOf("Timer:")!==0).forEach(r=>{const c=cnt[r.quest]=cnt[r.quest]||{n:0,w:0,last:r.at};c.n++;if(r.day>=wk)c.w++;c.last=r.at;});
+  const ul=Object.keys(cnt).sort((a,b)=>cnt[b].n-cnt[a].n);
+  uh+='<p class="small" style="margin:10px 0 4px"><b>Tools and shortcuts, last 2 weeks</b></p>'+(ul.length?ul.map(q=>'<div class="qrow"><span>'+esc(q)+'<br><small class="small">last used '+SHORT[dow(dayOfIso(cnt[q].last))]+' '+hhmm(cnt[q].last)+'</small></span><b>'+cnt[q].n+'x<br><small class="small">'+cnt[q].w+' this wk</small></b></div>').join(""):'<p class="small" style="margin:0">Nothing logged yet. It starts counting from today.</p>');
+  $("insUse").innerHTML=uh;
 }
 $("v-insights").addEventListener("click",e=>{
   const b=e.target.closest("button");

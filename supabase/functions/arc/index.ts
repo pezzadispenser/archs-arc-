@@ -296,6 +296,13 @@ Deno.serve(async (req) => {
       }
       return json({ ok: true, sent: n });
     }
+    if (route === "track" && req.method === "POST") {
+      if (me.role !== "archie") return json({ ok: true });
+      const { ev } = await req.json();
+      const e = String(ev || "").replace(/[^\w :&'().,-]/g, "").slice(0, 70);
+      if (e) await SB.from("tick_log").insert({ day: londonNow().date, quest: e, action: "use", by: me.id });
+      return json({ ok: true });
+    }
     if (route === "insights" && req.method === "GET") {
       if (me.role !== "parent") return json({ error: "Parents only" }, 403);
       const from = addDays(londonNow().date, -42);
