@@ -227,6 +227,22 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
 .task.done .chk{text-decoration:line-through}
 .dadnote{background:rgba(155,123,255,.12);border:1px solid rgba(155,123,255,.35);border-radius:10px;padding:10px 12px;font-size:13px;margin:0 0 10px}
 .dadnote a{color:inherit;text-decoration:underline}
+.exam{border-top:1px solid var(--line);padding:10px 0 4px}.exam:first-child{border-top:0}
+.exam .eh b{display:block;font-size:14px}.exam .eh small{display:block;color:var(--muted);font-size:11px;margin-top:2px}.exam .eh small.en{color:#ffb020}
+.exam .eb{height:8px;background:#2a2740;border-radius:4px;overflow:hidden;margin:8px 0 3px}.exam .eb i{display:block;height:100%;background:#4cd08a}
+.et{display:flex;align-items:center;gap:8px;padding:7px 0 7px 10px;border-left:3px solid var(--line);margin:4px 0;font-size:13px}
+.et span{flex:1}.et small{display:block;color:#4cd08a;font-size:11px}.et.on{border-left-color:#4cd08a}
+.et button{border:0;background:var(--violet);color:#fff;font:700 11px Inter;padding:7px 10px;border-radius:6px}.et.on button{background:#2a2740;color:var(--muted)}
+.kudo{border:1px solid rgba(76,208,138,.5);background:rgba(76,208,138,.1);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:13px}.kudo b{color:#4cd08a}
+.leave{position:sticky;top:0;z-index:5;border-radius:12px;padding:12px 14px;margin:0 0 12px;background:#1f2a44;border:1px solid #4a8fd4}
+.leave .lt{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.leave .lt b{font:700 30px Rajdhani,sans-serif;line-height:1}.leave .lt span{font-size:12px;color:#cfe2f7}
+.leave .lb{height:6px;background:rgba(255,255,255,.15);border-radius:3px;margin-top:8px;overflow:hidden}.leave .lb i{display:block;height:100%;background:#4a8fd4}
+.leave.amber{background:#3a2c12;border-color:#ffb020}.leave.amber .lb i{background:#ffb020}.leave.red{background:#3d1220;border-color:var(--gold)}.leave.red .lb i{background:var(--gold)}
+.leave button{margin-top:10px;border:0;background:rgba(255,255,255,.12);color:#fff;font:700 12px Inter;padding:8px 12px;border-radius:8px}
+.miss{margin-top:10px;font-size:13px}.miss p{margin:0 0 8px}.miss .acts{display:flex;flex-wrap:wrap;gap:6px}
+.kform{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.kform span{font:600 12px Inter;padding:7px 10px;border-radius:999px;border:1px solid var(--line);cursor:pointer}
+.kform input{flex:1 1 100%;padding:9px;border:1px solid var(--line);background:#0f0e17;color:inherit;font:13px Inter;border-radius:8px}
+.kform button{border:0;background:#1f8f5a;color:#fff;font:700 13px Inter;padding:9px 14px;border-radius:8px}
 .fyi{border:1px dashed #4a8fd4;background:rgba(74,143,212,.08);border-radius:12px;padding:10px 12px 10px 40px;margin:0 0 12px;position:relative;font-size:13px;line-height:1.45}
 .fyi:before{content:"i";position:absolute;left:12px;top:10px;width:18px;height:18px;border-radius:50%;background:#4a8fd4;color:#fff;font:700 12px/18px Inter;text-align:center}
 .fyi b.lab{display:block;font:700 10px Inter;letter-spacing:1.2px;color:#7fb2e8;margin-bottom:3px}
@@ -288,6 +304,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
     <div class="count" id="count"></div>
     <div class="focus" id="focus"></div>
     <div class="upnext" id="upnext"></div>
+    <div id="leaveBar"></div>
     <div id="questJobs"></div>
     <div class="dayhead" id="dayHead"></div>
     <div class="ring" id="ring"></div>
@@ -295,6 +312,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
     <div id="secs"></div>
   </section>
   <section id="v-log">
+    <div class="card" id="examCard"><h3>January exams</h3><p>Tick a topic each time you revise it (+15 XP). One 25 minute timer per topic works well. Green bars mean you've covered it at least once.</p><div id="examList"></div></div>
     <div class="card">
       <h3>Quest log</h3>
       <p>Every piece of homework and coursework, with its due date. Big pieces get broken into steps. Each step +15 XP, finishing +30, done before the due date +20 more.</p>
@@ -355,6 +373,10 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
       <p class="small" style="margin:8px 0 0">On iPhone: tap the button, then Subscribe. Homework you add to the Quest log shows up on its due date.</p>
     </div>
     <div class="card">
+      <h3>Train ticket</h3>
+      <p id="ticketTxt"></p>
+    </div>
+    <div class="card">
       <h3>Number 17 bus</h3>
       <p>Hay Street (Craft Way) to Royston and Cambridge. No Sunday buses.</p>
       <div class="daytabs" id="busPick"></div>
@@ -368,6 +390,9 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
     </div>
   </section>
   <section id="v-insights">
+    <div class="card"><h3>Send kudos</h3><p>Spotted him doing well? +10 XP and he gets a notification.</p>
+      <div class="kform" id="kForm"><span data-kq="Great start to the day">Great start to the day</span><span data-kq="Thanks for helping out">Thanks for helping out</span><span data-kq="Nice work on the revision">Nice work on the revision</span><span data-kq="Proud of you this week">Proud of you this week</span>
+      <input id="kMsg" maxlength="80" placeholder="Or write your own"><button id="kGo">Send kudos</button></div></div>
     <div class="card"><h3>At a glance</h3><div id="insGlance"><p class="small">Loading...</p></div></div>
     <div class="card"><h3>Worth a look</h3><p>Ticks that don't add up. Ticks are timed by the server from 2 Dec, so they can't be faked.</p><div id="insFlags"></div></div>
     <div class="card"><h3>Day by day</h3><p>Tap a day to see each quest, when it was ticked and by whom. If something didn't happen, tap "Didn't happen": the XP comes off and Archie gets told.</p><div id="insDays"></div></div>
@@ -413,7 +438,19 @@ const TZ="Europe/London";
 const DAYNAMES=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const SHORT=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const PERFECT_BONUS=50;
+const EXAMS=[
+ {id:"bu1",date:"2027-01-06",start:"13:45",arrive:"13:15",subj:"Business",name:"Business Unit 1: The Business Environment",note:"Looks like a resit. Keep going to the Subject Plus pre-release workshop, the case study comes from there.",
+  topics:[["LO1","Types of business, sectors and objectives"],["LO2","How the functional areas work together"],["LO3","How businesses are organised and structured"],["LO4a","Finance: profit and break-even"],["LO4b","Finance: income statement, financial position, cash flow"],["LO5","Stakeholders"],["LO6","External influences (PESTLE, competition)"],["LO7","Business plans and sources of finance"],["LO8","Assessing performance (SWOT)"],["PR","The pre-release case study"]]},
+ {id:"bu2",date:"2027-01-08",start:"09:00",arrive:"08:30",subj:"Business",name:"Business Unit 2: Working in Business",note:"Morning exam. Your usual Friday 8:18 gets in too late, so take the train before or sort a lift.",
+  topics:[["LO1","Protocols: confidentiality, checking, IT security, employment"],["LO2","Arranging meetings, travel and accommodation"],["LO3","Business documents"],["LO4","Prioritising tasks"],["LO5","Communicating with stakeholders"],["PP","A full past paper, timed"]]},
+ {id:"sp3",date:"2027-01-11",start:"13:45",arrive:"13:15",subj:"Sport",name:"Sport Unit 3: Sports Organisation and Development",note:"",
+  topics:[["LO1","How sport in the UK is organised"],["LO2","Sports development (the pyramid, who does what)"],["LO3","Measuring the impact of sports development"],["LO4","Sports development in practice"],["PP","A full past paper, timed"]]},
+ {id:"ps3",date:"2027-01-14",start:"13:45",arrive:"13:15",subj:"Psychology",name:"Psychology Unit 3: Health Psychology",note:"Worth a third of his Psychology grade. Past papers are on the psychology Teams.",
+  topics:[["A1","Definitions of health, addiction and stress"],["A2","Approaches to health, wellbeing and illness"],["A3","Behaviour change models (health belief, planned behaviour, stages of change)"],["B1","Stress: causes and theories"],["B2","Physical addiction (smoking, alcohol)"],["B3","Behavioural addiction (gambling and others)"],["C1","Promoting health and behaviour change"],["C2","Treating and managing addiction and stress"],["C3","Keeping a behaviour change going"],["PP","A full past paper, timed"]]}
+];
 const EXAM="2027-01-08";
+function examOn(k){return EXAMS.find(e=>e.date===k);}
+function revCount(tid){let n=0;Object.keys(days).forEach(k=>((days[k].rev)||[]).forEach(r=>{if(r===tid)n++;}));return n;}
 
 /* ---------- the plan ---------- */
 function T(id,text,p,f){return Object.assign({id:id,text:text,p:p||10},f||{});}
@@ -490,7 +527,9 @@ const CHORE_IDS={"thu-binsin":1,"sun-room":1,"sun-cook":1};
 const isChore=(sec,t)=>sec==="House jobs"||CHORE_IDS[t.id]||/-wash$/.test(t.id);
 function daySecs(k){
   const w=typeof whereOf==="function"?whereOf(k):"",away=w==="grace"||w==="dad",done=(days[k]&&days[k].done)||{};
-  return PLAN[dow(k)].secs.map(sec=>[sec[0],(sec[0]==="Before bed"?mergeBed(k,sec[1]):sec[1]).filter(t=>!(away&&isChore(sec[0],t)&&!done[t.id]))]).filter(sec=>sec[1].length);
+  const secs=PLAN[dow(k)].secs.map(sec=>[sec[0],(sec[0]==="Before bed"?mergeBed(k,sec[1]):sec[1]).filter(t=>!(away&&isChore(sec[0],t)&&!done[t.id]))]);
+  examSecs(k).forEach(es=>{const i=secs.findIndex(s=>s[0]===es[0]);if(i>=0)secs[i]=[es[0],es[1].concat(secs[i][1])];else secs.unshift(es);});
+  return secs.filter(sec=>sec[1].length);
 }
 const READY_FROM="2026-12-03";
 function mergeBed(k,list){
@@ -503,6 +542,12 @@ function mergeBed(k,list){
   r.list=partsL.map(t=>t.text);
   if(partsL.some(t=>/-foot$/.test(t.id))){r.acts=["tip"];r.tip="If your kit is at the other house, sort it tonight: ask for it to come over, or pack it at the swap.";}
   return list.filter(t=>!isPart(t)).concat([r]);
+}
+function examSecs(k){
+  const p=["sun","mon","tue","wed","thu","fri","sat"][dow(k)],out=[];
+  const ex=examOn(k);if(ex)out.push(["Exam day",[T(p+"-exkit-"+ex.id,"Exam kit: photo ID, Statement of Entry, black pens, see-through pencil case, water in a clear bottle",10,{key:1}),T(p+"-exin-"+ex.id,"At the exam room by "+ex.arrive+" ("+ex.subj+", starts "+ex.start+")",30,{key:1,ontime:1})]]);
+  const nx=examOn(addDays(k,1));if(nx)out.push(["Before bed",[T(p+"-exbag-"+nx.id,"Exam bag ready for tomorrow's "+nx.subj+" exam. Phone, watch and earbuds don't go in the room",15,{key:1})]]);
+  return out;
 }
 function dayTasks(k){const out=[];daySecs(k).forEach(s=>s[1].forEach(t=>out.push(t)));return out;}
 /* ---------- shortcuts and help on quests ---------- */
@@ -584,7 +629,8 @@ function score(k){
   const perfect=n===core.length&&core.length>0;
   if(perfect)pts+=PERFECT_BONUS;
   const focus=(days[k]&&days[k].focus)||0;pts+=focus*20;
-  return {pts:pts,n:n,total:core.length,perfect:perfect,onTime:on,focus:focus,bonus:bonus};
+  const rv=((days[k]&&days[k].rev)||[]).length,kd=((days[k]&&days[k].kudos)||[]).length;pts+=rv*15+kd*10;
+  return {pts:pts,n:n,total:core.length,perfect:perfect,onTime:on,focus:focus,bonus:bonus,rev:rv,kudos:kd};
 }
 function hwPoints(){let p=0;homework.forEach(h=>{(h.steps||[]).forEach(st=>{if(st.d)p+=15;});if(h.done){p+=30;if(h.doneOn&&h.doneOn<=h.due)p+=20;}});return p;}
 function totalPoints(){return Object.keys(days).reduce((a,k)=>a+score(k).pts,0)+hwPoints();}
@@ -640,7 +686,7 @@ function renderBoard(){
 }
 
 const LEAVE={1:"08:08",2:"09:38",3:"09:38",4:"08:38",5:"08:08",0:"11:00"};
-const SEC_DUE={"Morning":null,"Day":"19:00","At college":"16:10","After college":"19:00","After work":"19:00","Football night":"21:30","House jobs":"21:30","Week ahead":"21:30","Before bed":"24:00"};
+const SEC_DUE={"Exam day":"12:00","Morning":null,"Day":"19:00","At college":"16:10","After college":"19:00","After work":"19:00","Football night":"21:30","House jobs":"21:30","Week ahead":"21:30","Before bed":"24:00"};
 function nextUp(k){const done=(days[k]&&days[k].done)||{};const sec=daySecs(k).find(s=>s[0]!=="Bonus"&&s[1].some(t=>!done[t.id]));if(!sec)return "";const left=sec[1].filter(t=>!done[t.id]).length;return " Next up: "+sec[0].toLowerCase()+", "+left+" to do.";}
 function dueSoFar(k){
   const now=new Date().toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
@@ -666,7 +712,8 @@ function renderToday(){
   let fri=tk; while(dow(fri)!==5)fri=addDays(fri,1);
   const dF=diffDays(tk,fri), dE=diffDays(tk,EXAM);
   const fTxt=dF===0?"Today, 9am":dF===1?"Tomorrow, 9am":"Fri 9am, in "+dF+" days";
-  $("count").innerHTML='<div class="'+(dF<=1?"hot":"")+'"><b>'+fTxt+'</b>Business evidence due</div>'+(dE>=0?'<div class="'+(dE<=14?"hot":"")+'"><b>'+dE+' days</b>Unit 2 exam, 8 Jan</div>':"");
+  $("count").innerHTML='<div class="'+(dF<=1?"hot":"")+'"><b>'+fTxt+'</b>Business evidence due</div>'+(()=>{const nx=EXAMS.find(e=>e.date>=tk);if(!nx)return "";const d=diffDays(tk,nx.date);const left=EXAMS.filter(e=>e.date>=tk).length;
+  return '<div class="'+(d<=14?"hot":"")+'" data-goexams="1" style="cursor:pointer"><b>'+(d===0?"Today":d===1?"Tomorrow":d+" days")+'</b>'+esc(nx.subj)+' exam, '+niceDate(nx.date)+(left>1?" · "+left+" exams":"")+'</div>';})();
 
   renderFocus();renderUpNext();
   const dw=dow(selKey);
@@ -681,6 +728,12 @@ function renderToday(){
   const wh=whereOf(selKey),fyi=[];
   if(dadNote(selKey))fyi.push(DADNOTE+' <a href="#" data-gotools="1">Bus and train times</a>');
   if(wh==="grace"||wh==="dad")fyi.push("You're at "+(wh==="grace"?"Grace's":"Dad's")+", so house jobs are off today.");
+  const ex=examOn(selKey),exT=examOn(addDays(selKey,1));
+  if(ex)fyi.push("<b>Exam today:</b> "+esc(ex.subj)+", starts "+ex.start+". Be in by "+ex.arrive+". If you're after "+(ex.start==="09:00"?"10:00":"14:30")+" they won't let you in."+(ex.id==="bu2"?" Your usual 8:18 is too late, take the train before.":""));
+  if(exT)fyi.push("<b>Exam tomorrow:</b> "+esc(exT.subj)+" at "+exT.start+", be in by "+exT.arrive+". Pack the kit tonight.");
+  const tkt=ticketFyi(selKey);if(tkt)fyi.push(tkt);
+  const kd=(days[selKey]&&days[selKey].kudos)||[];
+  if(kd.length)out+='<div class="kudo">'+kd.map(x=>'<div><b>Kudos from '+esc(x.by)+':</b> '+esc(x.msg)+' (+10 XP)</div>').join("")+'</div>';
   if(fyi.length)out+='<div class="fyi"><b class="lab">FYI</b>'+fyi.map(x=>'<p>'+x+'</p>').join("")+'</div>';
   // one-line summary of the day: done sections in green, the next one highlighted
   const secs=daySecs(selKey),open=openSecs[selKey]||{};let nextShown=false;
@@ -915,6 +968,8 @@ function renderTools(){
   LESSONS[ttSel].forEach(l=>{const now=isToday&&nm>=toM(l[0])-5&&nm<toM(l[1]);h+='<tr class="'+(now?"now":"")+'"><td>'+l[0]+'-'+l[1]+'</td><td>'+esc(l[2])+'</td><td>'+(l[3]||"-")+'</td></tr>';});
   h+='</table><p class="small" style="margin:0">Train from Ashwell: '+TRAINS[ttSel]+(EVENING[ttSel]?'. Evening: '+EVENING[ttSel]:'')+(ttSel===5?'. Business evidence due 9am.':'.')+(hol?' College holiday today.':'')+'</p>';
   $("ttBody").innerHTML=h;
+  {const ym=tk.slice(0,7),[yy,mm]=ym.split("-").map(Number),nm=mm===12?(yy+1)+"-01":yy+"-"+String(mm+1).padStart(2,"0");
+   $("ticketTxt").innerHTML="This month: <b>"+ticketTurn(ym)+"</b> bought it. Next month: <b>"+ticketTurn(nm)+"</b>. You'll get a heads-up at the end of the month.";}
   $("trainToday").textContent=(td>=1&&td<=5&&!hol)?"Today's train from Ashwell: the "+TRAINS[td]+".":"No college today.";
   $("calActs").innerHTML=calUrl?'<a class="chip go" href="'+esc(calUrl)+'">Add to my iPhone calendar</a><span class="chip" data-calcopy="1">Copy link</span>':'<span class="small">Sign in to get the link.</span>';
   const bk={"wk-in":"Weekday in","wk-out":"Weekday home","sat-in":"Sat in","sat-out":"Sat home"};
@@ -959,6 +1014,63 @@ document.addEventListener("click",e=>{
   if(t.closest("[data-jtake]"))ev="Jobs: took a job";
   if(ev)track(ev);
 },true);
+/* ---------- train ticket: houses take turns each month ---------- */
+function ticketTurn(ym){const [y,m]=ym.split("-").map(Number);const n=(y-2026)*12+(m-11);return ((n%2)+2)%2===0?"Pez & Grace":"Ash";}
+function ticketFyi(k){const [y,m]=k.split("-").map(Number),last=new Date(Date.UTC(y,m,0)).getUTCDate(),dd=+k.slice(8);
+  if(last-dd>2)return "";const nm=m===12?(y+1)+"-01":y+"-"+String(m+1).padStart(2,"0");
+  return "<b>Train ticket:</b> this month's runs out on the "+last+(last===31?"st":"th")+". Next month is "+ticketTurn(nm)+"'s turn, so give them a nudge.";}
+/* ---------- leave countdown and missed train ---------- */
+const UPT={1:"07:18",2:"08:48",3:"08:48",4:"07:48",5:"07:18"},TRN={1:"8:18",2:"9:48",3:"9:48",4:"8:48",5:"8:18"};
+let missOpen=false;
+function nowHM(){return new Date().toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});}
+const toMin=s=>{const a=s.split(":").map(Number);return a[0]*60+a[1];};
+function renderLeave(){
+  const el=$("leaveBar");if(!el)return;const k=todayKey(),d=dow(k),w=whereOf(k);
+  if(selKey!==k||d<1||d>5||isHoliday(k)||examOn(k)||w==="dad"){el.innerHTML="";return;}
+  const done=(days[k]&&days[k].done)||{},outId=["","mon","tue","wed","thu","fri"][d]+"-out";
+  const now=toMin(nowHM()),up=toMin(UPT[d]),lv=toMin(LEAVE[d]);
+  if(now<up-15||now>lv+45||(done[outId]&&!missOpen)){el.innerHTML="";return;}
+  const left=lv-now,pct=Math.max(0,Math.min(100,100*(now-up)/(lv-up)));
+  const cls=left<=0?"red":left<=10?"amber":"";
+  const big=left>0?"Leave in "+left+" min":left===0?"Go now":"Should be gone";
+  let h='<div class="leave '+cls+'"><div class="lt"><b>'+big+'</b><span>'+LEAVE[d]+' for the '+TRN[d]+' from Ashwell</span></div><div class="lb"><i style="width:'+pct+'%"></i></div>';
+  if(left<=5||missOpen)h+='<button data-miss="1">'+(missOpen?"Close":"I've missed the train")+'</button>';
+  if(missOpen){
+    const nm=toMin(nowHM()),bus=(BUS["wk-in"].rows.find(r=>toMin(r[0])>=nm)||[])[0];
+    const msg="I've missed the "+TRN[d]+". Getting the next one, I'll be about 30 minutes late.";
+    h+='<div class="miss"><p>No drama. Do these now:</p><div class="acts">'+
+      '<a class="chip go" target="_blank" rel="noopener" href="https://www.nationalrail.co.uk/live-trains/departures/ashwell-morden/cambridge-south/">Next trains</a>'+
+      '<a class="chip go" href="https://wa.me/?text='+encodeURIComponent(msg)+'" data-missmsg="1">Tell them (WhatsApp)</a>'+
+      '<a class="chip" href="sms:&body='+encodeURIComponent(msg)+'" data-missmsg="1">Text</a></div>'+
+      '<p style="margin-top:8px">'+(bus?"Bus back-up: the 17 leaves Hay Street at "+bus+".":"No more 17 buses this morning.")+' If you will miss a lesson, message your teacher on Teams.</p></div>';
+  }
+  el.innerHTML=h+'</div>';
+}
+setInterval(renderLeave,20000);
+$("leaveBar").addEventListener("click",e=>{
+  if(e.target.closest("[data-miss]")){missOpen=!missOpen;if(missOpen)track("Missed the train: "+TRN[dow(todayKey())]);renderLeave();}
+});
+$("kForm").addEventListener("click",e=>{
+  const q=e.target.closest("[data-kq]");if(q){$("kMsg").value=q.dataset.kq;return;}
+  if(!e.target.closest("#kGo"))return;const msg=$("kMsg").value.trim();if(!msg){note("Pick or write a message first.",1800);return;}
+  const k=todayKey(),d=cloneDay(k);d.kudos.push({by:(me&&me.name)||"a parent",msg:msg.slice(0,80),at:new Date().toISOString()});days[k]=d;saveDay(k);
+  api("nudge",{method:"POST",body:{kind:"kudos",text:msg.slice(0,80)}}).catch(()=>{});$("kMsg").value="";note("Kudos sent. +10 XP for him.",2000);renderAll();
+});
+/* ---------- exams ---------- */
+function renderExams(){
+  const el=$("examList");if(!el)return;const tk=todayKey();
+  el.innerHTML=EXAMS.filter(e=>e.date>=addDays(tk,-1)).map(e=>{
+    const cov=e.topics.filter(t=>revCount(e.id+"-"+t[0])>0).length,d=diffDays(tk,e.date);
+    return '<div class="exam"><div class="eh"><b>'+esc(e.name)+'</b><small>'+SHORT[dow(e.date)]+' '+niceDate(e.date)+', starts '+e.start+', be there by '+e.arrive+' · '+(d===0?"today":d===1?"tomorrow":d+" days")+'</small>'+(e.note?'<small class="en">'+esc(e.note)+'</small>':'')+
+      '<div class="eb"><i style="width:'+Math.round(100*cov/e.topics.length)+'%"></i></div><small>'+cov+' of '+e.topics.length+' topics covered</small></div>'+
+      e.topics.map(t=>{const id=e.id+"-"+t[0],n=revCount(id);return '<div class="et'+(n?" on":"")+'"><span>'+esc(t[1])+(n?'<small>revised '+n+'x</small>':'')+'</span>'+(isOwner?'':'<button data-rev="'+id+'">'+(n?"Again":"Revised")+'</button>')+'</div>';}).join("")+'</div>';
+  }).join("")||'<p class="small">No exams coming up.</p>';
+}
+$("examList").addEventListener("click",e=>{
+  const b=e.target.closest("[data-rev]");if(!b)return;const k=todayKey(),d=cloneDay(k);d.rev.push(b.dataset.rev);days[k]=d;saveDay(k);
+  track("Revised: "+b.dataset.rev);note("+15 XP. Nice one.",1500);renderAll();
+});
+document.addEventListener("click",e=>{if(e.target.closest("[data-goexams]")){showTab("log");window.scrollTo({top:0});}});
 /* ---------- jobs board ---------- */
 function renderJobs(){
   if(!$("jobList"))return;
@@ -1068,6 +1180,7 @@ function renderInsights(){
   // flags
   const fl=[];last14.forEach(k=>insFlagsFor(k).forEach(f=>fl.push(f)));
   last14.slice(1).forEach(k=>{if(isCollegeDay(k)&&!isHoliday(k)&&score(k).n===0)fl.push({k:k,t:"Nothing ticked",d:"College day at "+(INSHOUSE[whereOf(k)]||"?")+", no quests ticked at all"});});
+  (ins.log||[]).filter(r=>r.action==="use"&&r.by==="archie"&&/^Missed the train/.test(r.quest)&&r.day>=last14[13]).forEach(r=>fl.push({k:r.day,t:"Missed the train",d:r.quest.replace("Missed the train: ","The ")+" at "+hhmm(r.at)}));
   fl.sort((a,b)=>a.k<b.k?1:-1);
   $("insFlags").innerHTML=fl.length?fl.slice(0,15).map(f=>'<div class="flag"><b>'+esc(f.t)+'</b> · '+SHORT[dow(f.k)]+' '+niceDate(f.k)+'<small>'+esc(f.d)+'</small></div>').join(""):'<p style="margin:0">Nothing odd in the last 2 weeks.</p>';
   // days
@@ -1120,14 +1233,14 @@ $("v-insights").addEventListener("click",e=>{
   const b=e.target.closest("button");
   if(b&&(b.dataset.x||b.dataset.unx)){
     const k=b.dataset.xk,id=b.dataset.x||b.dataset.unx;
-    const d=days[k]?{done:Object.assign({},days[k].done),focus:days[k].focus||0,x:Object.assign({},days[k].x||{})}:{done:{},x:{}};
+    const d=cloneDay(k);
     if(b.dataset.x){d.x[id]={by:(me&&me.name)||"a parent",on:todayKey()};api("nudge",{method:"POST",body:{kind:"strike",text:qText(k,id)}}).catch(()=>{});}
     else delete d.x[id];
     days[k]=d;saveDay(k);renderAll();renderInsights();return;
   }
   const r=e.target.closest(".drow");if(r){insOpen=insOpen===r.dataset.ik?null:r.dataset.ik;renderInsights();}
 });
-function renderAll(){if(ins)renderInsights();renderJobs();renderQuestJobs();renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
+function renderAll(){renderExams();renderLeave();if(ins)renderInsights();renderJobs();renderQuestJobs();renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
 
 /* ---------- saving ---------- */
 function note(t,ms){const n=$("note");n.textContent=t;n.style.display="block";clearTimeout(n._t);if(ms)n._t=setTimeout(()=>n.style.display="none",ms);}
@@ -1187,7 +1300,7 @@ $("secs").addEventListener("click",e=>{
   const el=e.target.closest(".task");if(!el||!canTick(selKey))return;
   const id=el.dataset.id,k=selKey;
   const beforeTP=totalPoints(),before=score(k);
-  const d=days[k]?{done:Object.assign({},days[k].done),focus:days[k].focus||0,x:Object.assign({},days[k].x||{})}:{done:{},x:{}};
+  const d=cloneDay(k);
   if(d.x[id]){note("A parent took this one back. Talk to them if it did happen.",2600);return;}
   if(d.done[id])delete d.done[id];else d.done[id]=true;
   days[k]=d;
@@ -1199,7 +1312,8 @@ $("secs").addEventListener("click",e=>{
   renderAll();
   saveDay(k);
 });
-function saveDay(k){persist("days/"+k,()=>({done:days[k].done,focus:days[k].focus||0,x:days[k].x||{},pts:score(k).pts,perfect:score(k).perfect,onTime:score(k).onTime,updated:new Date().toISOString()}));}
+function cloneDay(k){const o=days[k]||{};return {done:Object.assign({},o.done||{}),focus:o.focus||0,x:Object.assign({},o.x||{}),rev:(o.rev||[]).slice(),kudos:(o.kudos||[]).slice()};}
+function saveDay(k){persist("days/"+k,()=>({done:days[k].done,focus:days[k].focus||0,x:days[k].x||{},rev:days[k].rev||[],kudos:days[k].kudos||[],pts:score(k).pts,perfect:score(k).perfect,onTime:score(k).onTime,updated:new Date().toISOString()}));}
 $("stay").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   const k=b.closest(".stay").dataset.k,v=Object.assign({},stay[k]||{});
@@ -1307,7 +1421,7 @@ $("lnPin").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin();});
 
 function applyDocs(docs){
   const nd={};
-  Object.keys(docs).forEach(p=>{if(p.indexOf("days/")===0){const k=p.slice(5);nd[k]=dirty[p]?days[k]:{done:docs[p].done||{},focus:docs[p].focus||0,x:docs[p].x||{}};}});
+  Object.keys(docs).forEach(p=>{if(p.indexOf("days/")===0){const k=p.slice(5);nd[k]=dirty[p]?days[k]:{done:docs[p].done||{},focus:docs[p].focus||0,x:docs[p].x||{},rev:docs[p].rev||[],kudos:docs[p].kudos||[]};}});
   Object.keys(dirty).forEach(p=>{if(p.indexOf("days/")===0){const k=p.slice(5);if(days[k])nd[k]=days[k];}});
   days=nd;
   if(!dirty["plan/stay"])stay=(docs["plan/stay"]&&docs["plan/stay"].days)||{};

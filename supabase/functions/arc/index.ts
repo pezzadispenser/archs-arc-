@@ -81,6 +81,9 @@ function remindersFor(k: string, where: string) {
   if (d === 2) out.push({ id: "gym", at: "16:45", title: "Gym quest", body: "Gym session today? +25 XP." });
   if (d === 3 && where === "pez") out.push({ id: "bins", at: "19:00", title: "Bins", body: "Bins out tonight. Food waste, plus black or blue and green." });
   if (d === 0) out.push({ id: "week", at: "19:00", title: "Week ahead", body: "Pick your houses for the week and send My week." });
+  const exT = EXAMS.find((x) => x.date === addDays(k, 1)), exD = EXAMS.find((x) => x.date === k);
+  if (exT) out.push({ id: "exam-eve", at: "19:30", title: "Exam tomorrow", body: `${exT.title.split(":")[0]} at ${exT.start}. Be there by ${exT.arrive}. Pack your exam kit tonight.` });
+  if (exD) out.push({ id: "exam-day", at: exD.start < "12:00" ? "07:00" : "10:30", title: "Exam today", body: `${exD.title.split(":")[0]} at ${exD.start}. Be there by ${exD.arrive}. Photo ID, Statement of Entry, pens, clear water bottle.` });
   out.push({ id: "bed", at: "21:30", title: "Before-bed quests", body: "Bag packed, clothes out, football stuff, phone on charge." });
   return out;
 }
@@ -94,6 +97,13 @@ const LESSONS: Record<number, [string, string, string, string][]> = {
   4: [["09:45", "10:30", "Tutorial", "Room E2"], ["10:50", "12:20", "Study period 3", "Private study"], ["13:05", "14:35", "Progression Planning", "Private study"], ["14:40", "16:10", "Psychology", "Room G118"]],
   5: [["09:00", "10:30", "Business", "Room G18"], ["10:50", "12:20", "Sport", "Room G5"], ["13:05", "14:35", "Study period 1", "Private study"]],
 };
+const EXAMS = [
+  { id: "bu1", date: "2027-01-06", arrive: "13:15", start: "13:45", end: "15:45", title: "Business exam Unit 1: The Business Environment" },
+  { id: "bu2", date: "2027-01-08", arrive: "08:30", start: "09:00", end: "10:30", title: "Business exam Unit 2: Working in Business" },
+  { id: "sp3", date: "2027-01-11", arrive: "13:15", start: "13:45", end: "14:45", title: "Sport exam Unit 3: Sports Organisation and Development" },
+  { id: "ps3", date: "2027-01-14", arrive: "13:15", start: "13:45", end: "15:45", title: "Psychology exam Unit 3: Health Psychology" },
+];
+const EXAM_KIT = "Photo ID, Statement of Entry, black pens, see-through pencil case, water in a clear bottle. No phone, watch or earbuds in the room.";
 const TRAIN_ARR: Record<number, string> = { 1: "08:35", 2: "10:05", 3: "10:05", 4: "09:05", 5: "08:35" };
 const icsEsc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
 const icsDT = (k: string, t: string) => k.replace(/-/g, "") + "T" + t.replace(":", "") + "00";
@@ -133,7 +143,7 @@ function buildIcs(stay: Record<string, { where?: string }>, homework: { t: strin
     if (d === 4) ev(k + "-training", k, "19:00", "20:00", "Football training", "King James Academy, Royston", "Be there before 7. Boots, shin pads, red top.");
     if (d === 0) ev(k + "-work", k, "11:00", "16:00", "Work", "Between Buns");
   }
-  allDay("2027-01-08-exam", "2027-01-08", "Business Unit 2 exam");
+  for (const x of EXAMS) ev("exam-" + x.id, x.date, x.arrive, x.end, x.title + " (be there by " + x.arrive + ", starts " + x.start + ")", "Long Road Sixth Form College", EXAM_KIT + " Candidate number 9138.");
   for (const h of homework || []) if (!h.done && h.due) allDay("hw-" + h.due + "-" + (h.t || "").replace(/\W/g, "").slice(0, 30).toLowerCase(), h.due, "Due: " + h.t + (h.s ? " (" + h.s + ")" : ""));
   L.push("END:VCALENDAR");
   return L.join("\r\n") + "\r\n";
@@ -259,7 +269,7 @@ Deno.serve(async (req) => {
         const old = (cur?.data || {}) as { done?: Record<string, boolean>; x?: Record<string, unknown>; focus?: number };
         const nw = data as { done?: Record<string, boolean>; x?: Record<string, unknown>; focus?: number };
         // only a parent can strike a tick or lift a strike
-        if (me.role !== "parent") nw.x = old.x || {};
+        if (me.role !== "parent") { nw.x = old.x || {}; (nw as Record<string, unknown>).kudos = (old as Record<string, unknown>).kudos || []; }
         const rows: { day: string; quest: string; action: string; by: string }[] = [];
         const od = old.done || {}, ndn = nw.done || {};
         for (const q of Object.keys(ndn)) if (ndn[q] && !od[q]) rows.push({ day, quest: q, action: "tick", by: me.id });
@@ -267,6 +277,10 @@ Deno.serve(async (req) => {
         const ox = old.x || {}, nx = nw.x || {};
         for (const q of Object.keys(nx)) if (!ox[q]) rows.push({ day, quest: q, action: "strike", by: me.id });
         for (const q of Object.keys(ox)) if (!nx[q]) rows.push({ day, quest: q, action: "unstrike", by: me.id });
+        const ok0 = ((old as Record<string, unknown>).kudos as unknown[] || []).length, nk = ((nw as Record<string, unknown>).kudos as unknown[] || []).length;
+        if (nk > ok0) rows.push({ day, quest: "kudos", action: "kudos", by: me.id });
+        const or0 = ((old as Record<string, unknown>).rev as unknown[] || []).length, nr = ((nw as Record<string, unknown>).rev as unknown[] || []).length;
+        if (nr > or0) rows.push({ day, quest: "revision", action: "tick", by: me.id });
         if ((nw.focus || 0) > (old.focus || 0)) rows.push({ day, quest: "focus", action: "tick", by: me.id });
         if (rows.length) await SB.from("tick_log").insert(rows);
       }
@@ -290,6 +304,10 @@ Deno.serve(async (req) => {
       const t = String(text || "").slice(0, 90), money = Number(pay) > 0 ? " (£" + Number(pay) + ")" : "";
       let n = 0;
       if (kind === "job-new" && me.role === "parent") n = await pushTo("archie", { title: "New job on the board", body: t + money, tag: "job" });
+      if (kind === "kudos" && me.role === "parent") {
+        const { data: who } = await SB.from("members").select("name").eq("id", me.id).maybeSingle();
+        n = await pushTo("archie", { title: "Kudos from " + (who?.name || "a parent"), body: t + " (+10 XP)", tag: "kudos" });
+      }
       if (kind === "strike" && me.role === "parent") n = await pushTo("archie", { title: "Quest taken back", body: t + " didn't happen, so the XP is off. Talk to whoever took it back if that's wrong.", tag: "strike" });
       if (kind === "job-taken" && me.role !== "parent") {
         const { data: ps } = await SB.from("members").select("id").eq("role", "parent");
