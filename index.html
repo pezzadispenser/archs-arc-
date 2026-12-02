@@ -223,6 +223,9 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
 .qrow{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:12px}.qrow span{flex:1}.qrow b{width:64px;text-align:right}
 .qrow .qb{width:70px;height:6px;background:#2a2740;border-radius:3px;overflow:hidden}.qrow .qb i{display:block;height:100%;background:var(--green)}
 .qrow.low .qb i{background:#ff3d6e}
+.qjobs{margin-bottom:12px}.qjobs h3 .small{font:500 11px Inter;margin-left:6px;text-transform:none;letter-spacing:0}
+.qjobs .job button{margin-left:4px}
+.sec.bonus{border-style:dashed}
 .job{display:flex;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
 .job .jt{flex:1;min-width:0;overflow-wrap:anywhere}.job .jt small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
 .job .jp{font:700 18px Rajdhani,sans-serif}
@@ -272,6 +275,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
     <div class="count" id="count"></div>
     <div class="focus" id="focus"></div>
     <div class="upnext" id="upnext"></div>
+    <div id="questJobs"></div>
     <div class="dayhead" id="dayHead"></div>
     <div class="ring" id="ring"></div>
     <p class="lockmsg" id="lockMsg"></p>
@@ -426,7 +430,7 @@ const PLAN={
   secs:[
    ["Morning",[T("tue-up","Up by 8:48",10),T("tue-swapbag","Swapping tonight? Swap bag packed before I leave",10),T("tue-out","Out of the door by 9:38 for the 9:48 (backup 9:18)",25,{ontime:1,key:1})]],
    ["At college",[T("tue-sis","Study period: start this week's Business evidence",25,{key:1})]],
-   ["After college",AFTER("tue",[T("tue-study","30 minutes on whatever is due next",20,{key:1}),T("tue-gym","Gym session",25,{key:1}),T("tue-pickup","Swapping? Swap bag by the door, then set up my launch pad at the other end",10)])],
+   ["After college",AFTER("tue",[T("tue-study","30 minutes on whatever is due next",20,{key:1}),T("tue-pickup","Swapping? Swap bag by the door, then set up my launch pad at the other end",10)])],
    ["House jobs",[WASH("tue")]],
    ["Before bed",BED("tue",[T("tue-psy","Psychology homework done and on Teams",20,{key:1})])]
   ]},
@@ -463,10 +467,19 @@ const PLAN={
   secs:[
    ["Morning",[T("sun-work","Up and out in time for work",20,{key:1})]],
    ["After work",[T("sun-room","Clean my room: washing in the basket, cups downstairs, floor clear, bed made",25,{key:1}),T("sun-cook","Help cook Sunday dinner",20),WASH("sun")]],
-   ["Week ahead",[T("sun-cal","Look at the week: lessons, football, 6-a-side, which house",10),T("sun-teams","Check Teams: anything due this week?",10),T("sun-sis","Pick what goes in each study period",10),T("sun-stay","Pick Pez's or Grace's for my week, then send My week to everyone",15)]],
+   ["Week ahead",[T("sun-cal","Look at the week: lessons, football, 6-a-side, which house",10),T("sun-teams","Check Teams: anything due this week?",10),T("sun-sis","Pick what goes in each study period",10),T("sun-hw","Put anything due this week in the Quest log, with its steps",10,{key:1}),T("sun-stay","Pick Pez's or Grace's for my week, then send My week to everyone",15)]],
    ["Before bed",BED("sun",[T("sun-6","6-a-side tomorrow, 8pm Baldock: kit and lift sorted",10)],{noFoot:1,alarm:"Alarm set early for Sport 9:00, phone on charge"})]
   ]}
 };
+Object.keys(PLAN).forEach(d=>{const p=["sun","mon","tue","wed","thu","fri","sat"][d];PLAN[d].secs.push(["Bonus",[T(p+"-gym","Gym session",25,{bonus:1})]]);});
+/* chores only count at Pez's. At Grace's or Dad's they drop off, unless he already ticked one */
+const CHORE_IDS={"thu-binsin":1,"sun-room":1,"sun-cook":1};
+const isChore=(sec,t)=>sec==="House jobs"||CHORE_IDS[t.id]||/-wash$/.test(t.id);
+function daySecs(k){
+  const w=typeof whereOf==="function"?whereOf(k):"",away=w==="grace"||w==="dad",done=(days[k]&&days[k].done)||{};
+  return PLAN[dow(k)].secs.map(sec=>[sec[0],sec[1].filter(t=>!(away&&isChore(sec[0],t)&&!done[t.id]))]).filter(sec=>sec[1].length);
+}
+function dayTasks(k){const out=[];daySecs(k).forEach(s=>s[1].forEach(t=>out.push(t)));return out;}
 /* ---------- shortcuts and help on quests ---------- */
 const EVID_TIP="Counts as evidence: flashcards, mind maps, knowledge organisers, practice questions, video notes or a reflective diary. In your folder or on Teams.";
 const LIFTS={"mon-6":"6-a-side in Baldock at 8pm tonight","wed-match":"my match on Saturday","thu-train":"football training in Royston at 7 tonight","sat-lift":"work at Between Buns tomorrow, starting at 11"};
@@ -538,14 +551,15 @@ let selKey=todayKey();
 let lastPerfectShown={};
 
 function score(k){
-  const ts=tasksFor(dow(k)), done0=(days[k]&&days[k].done)||{}, xs=(days[k]&&days[k].x)||{};
+  const ts=dayTasks(k), done0=(days[k]&&days[k].done)||{}, xs=(days[k]&&days[k].x)||{};
   const done={};Object.keys(done0).forEach(q=>{if(done0[q]&&!xs[q])done[q]=true;});
   let pts=0,n=0,on=false;
-  ts.forEach(t=>{if(done[t.id]){pts+=t.p;n++;if(t.ontime)on=true;}});
-  const perfect=n===ts.length&&ts.length>0;
+  const core=ts.filter(t=>!t.bonus);let bonus=0;
+  ts.forEach(t=>{if(done[t.id]){pts+=t.p;if(t.bonus)bonus++;else n++;if(t.ontime)on=true;}});
+  const perfect=n===core.length&&core.length>0;
   if(perfect)pts+=PERFECT_BONUS;
   const focus=(days[k]&&days[k].focus)||0;pts+=focus*20;
-  return {pts:pts,n:n,total:ts.length,perfect:perfect,onTime:on,focus:focus};
+  return {pts:pts,n:n,total:core.length,perfect:perfect,onTime:on,focus:focus,bonus:bonus};
 }
 function hwPoints(){let p=0;homework.forEach(h=>{(h.steps||[]).forEach(st=>{if(st.d)p+=15;});if(h.done){p+=30;if(h.doneOn&&h.doneOn<=h.due)p+=20;}});return p;}
 function totalPoints(){return Object.keys(days).reduce((a,k)=>a+score(k).pts,0)+hwPoints();}
@@ -600,6 +614,15 @@ function renderBoard(){
   }else{$("lvlBar").style.width="100%";$("lvlNext").textContent="Max rank";}
 }
 
+const LEAVE={1:"08:08",2:"09:38",3:"09:38",4:"08:38",5:"08:08",0:"11:00"};
+const SEC_DUE={"Morning":null,"Day":"19:00","At college":"16:10","After college":"19:00","After work":"19:00","Football night":"21:30","House jobs":"21:30","Week ahead":"21:30","Before bed":"24:00"};
+function dueSoFar(k){
+  const now=new Date().toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+  const done0=(days[k]&&days[k].done)||{},xs=(days[k]&&days[k].x)||{};let a=0,b=0;
+  daySecs(k).forEach(sec=>{if(sec[0]==="Bonus")return;const due=sec[0]==="Morning"?LEAVE[dow(k)]||"10:00":(SEC_DUE[sec[0]]||"24:00");
+    if(now>=due)sec[1].forEach(t=>{b++;if(done0[t.id]&&!xs[t.id])a++;});});
+  return {a:a,b:b};
+}
 function renderToday(){
   const tk=todayKey(), mon=mondayOf(selKey);
   let h="";
@@ -620,15 +643,17 @@ function renderToday(){
   const dw=dow(selKey);
   $("dayHead").innerHTML="<h2>"+DAYNAMES[dw]+" "+niceDate(selKey)+"</h2><p>"+esc(PLAN[dw].intro)+"</p>";
   const s=score(selKey), pct=s.total?s.n/s.total:0, C=2*Math.PI*22;
-  $("ring").innerHTML='<svg width="56" height="56"><circle cx="28" cy="28" r="22" fill="none" stroke="#2a2740" stroke-width="6"/><circle cx="28" cy="28" r="22" fill="none" stroke="'+(s.perfect?"#ff3d6e":"#9b7bff")+'" stroke-width="6" stroke-linecap="round" stroke-dasharray="'+(C*pct)+' '+C+'" transform="rotate(-90 28 28)"/><text x="28" y="33" text-anchor="middle" fill="#f2f0fa" font-size="14" font-weight="800" font-family="Rajdhani,Inter">'+s.n+'/'+s.total+'</text></svg><div class="t"><b>'+s.pts+' XP'+(s.perfect?" · Full clear":"")+'</b>'+(s.perfect?"Every quest cleared. +50 XP banked.":"Clear them all for a +50 XP full clear bonus.")+'</div>';
+  $("ring").innerHTML='<svg width="56" height="56"><circle cx="28" cy="28" r="22" fill="none" stroke="#2a2740" stroke-width="6"/><circle cx="28" cy="28" r="22" fill="none" stroke="'+(s.perfect?"#ff3d6e":"#9b7bff")+'" stroke-width="6" stroke-linecap="round" stroke-dasharray="'+(C*pct)+' '+C+'" transform="rotate(-90 28 28)"/><text x="28" y="33" text-anchor="middle" fill="#f2f0fa" font-size="14" font-weight="800" font-family="Rajdhani,Inter">'+s.n+'/'+s.total+'</text></svg><div class="t"><b>'+s.pts+' XP'+(s.perfect?" · Full clear":"")+'</b>'+(s.perfect?"Every quest cleared. +50 XP banked.":(selKey===tk?(()=>{const d=dueSoFar(tk);return d.b===0?"Nothing due yet. Clear them all for a +50 XP full clear.":d.a===d.b?"On track: all "+d.b+" due so far are done.":(d.b-d.a)+" of "+d.b+" due so far still to do.";})():"Clear them all for a +50 XP full clear bonus."))+'</div>';
   const editable=canTick(selKey);
   $("lockMsg").textContent=editable?"":(selKey>tk?"Next episode. Unlocks on the day.":"This day is locked.");
   const done0=(days[selKey]&&days[selKey].done)||{},xs=(days[selKey]&&days[selKey].x)||{};
   const done={};Object.keys(done0).forEach(q=>{if(done0[q]&&!xs[q])done[q]=true;});
   let out="";
-  PLAN[dw].secs.forEach(sec=>{
+  const wh=whereOf(selKey);
+  if(wh==="grace"||wh==="dad")out+='<p class="small" style="margin:0 0 8px">At '+(wh==="grace"?"Grace's":"Dad's")+': house jobs are off today.</p>';
+  daySecs(selKey).forEach(sec=>{
     const got=sec[1].filter(t=>done[t.id]).length;
-    out+='<div class="sec"><h3>'+esc(sec[0])+' quests<span>'+got+'/'+sec[1].length+'</span></h3>';
+    out+='<div class="sec'+(sec[0]==="Bonus"?" bonus":"")+'"><h3>'+(sec[0]==="Bonus"?"Bonus: gym, any day":esc(sec[0])+' quests')+'<span>'+(sec[0]==="Bonus"?"+25 XP":got+'/'+sec[1].length)+'</span></h3>';
     sec[1].forEach(t=>{
       const sx=xs[t.id];
       out+='<div class="task '+(done[t.id]?"done ":"")+(sx?"struck ":"")+(t.key?"key ":"")+(editable?"":"locked")+'" data-id="'+t.id+'"><div class="box"></div><div class="txt">'+esc(t.text)+(sx?'<div class="sx">Taken back by '+esc(sx.by||"a parent")+': didn\'t happen</div>':chipsFor(t))+'</div><div class="p">'+(sx?"0":"+"+t.p)+'</div></div>';
@@ -766,7 +791,7 @@ function jobsFor(mon){const end=addDays(mon,6);return jobs.filter(j=>j.st==="ok"
 function weekMoney(mon){const xp=weekXP(mon),pot=potFor(xp),jb=jobsFor(mon);return {xp:xp,pot:pot,jobs:jb,amt:pot+jb};}
 const gbp=n=>"£"+(Math.round(n*100)%100?n.toFixed(2):String(Math.round(n)));
 function renderPot(){
-  const mon=mondayOf(todayKey()),wm=weekMoney(mon),xp=wm.xp,nx=TIERS.find(t=>xp<t[0]),open=jobs.filter(j=>j.st==="open").length,chk=jobs.filter(j=>j.st==="done").length;
+  const mon=mondayOf(todayKey()),wm=weekMoney(mon),xp=wm.xp,nx=TIERS.find(t=>xp<t[0]),open=jobs.filter(j=>j.st==="open"||j.st==="taken").length,chk=jobs.filter(j=>j.st==="done").length;
   $("potAmt").textContent=gbp(wm.amt);
   $("potTxt").textContent=(nx?"This week's pot · "+(nx[0]-xp)+" XP to £"+nx[1]:"This week's pot · maxed out")+(open&&!isOwner?" · "+open+" job"+(open>1?"s":"")+" open":"")+(isOwner&&chk?" · "+chk+" job"+(chk>1?"s":"")+" to check":"")+(isOwner&&owedTotal()>0?" · "+gbp(owedTotal())+" to pay":"");
   $("tiers").innerHTML=TIERS.map(t=>'<div class="'+(xp>=t[0]?"got":"")+'"><b>£'+t[1]+'</b>'+t[0]+' XP</div>').join("");
@@ -809,7 +834,7 @@ function renderTrophies(){
     ["S","Spotless","Bathroom cleaned 4 times",countDone("sat-bath")>=4],
     ["K","Kitchen Arc","Helped cook 6 times",countDone("fri-cook")+countDone("sun-cook")>=6],
     ["7","Flawless Week","7 full clears, Mon to Sun",perfectWeek()],
-    ["G","Gym Arc","8 gym sessions",countDone("tue-gym")>=8],
+    ["G","Gym Arc","8 gym sessions",Object.keys(days).reduce((a,k)=>a+Object.keys(days[k].done||{}).filter(q=>/-gym$/.test(q)&&!(days[k].x&&days[k].x[q])).length,0)>=8],
     ["25","Deep Focus","10 training sessions",Object.keys(days).reduce((a,k)=>a+((days[k].focus)||0),0)>=10],
     ["HW","Ahead of Time","5 pieces done before they're due",homework.filter(h=>h.done&&h.doneOn&&h.doneOn<=h.due).length>=5]
   ];
@@ -891,28 +916,43 @@ document.addEventListener("click",e=>{
   if(t.closest("[data-tt]"))ev="Tools: Timetable";
   if(t.closest("[data-bus]"))ev="Tools: Bus times";
   if(t.closest("[data-calcopy]"))ev="Tools: Calendar link copied";
-  if(t.closest("#jobCard [data-jdone]"))ev="Jobs: marked a job done";
+  if(t.closest("[data-jdone]"))ev="Jobs: marked a job done";
+  if(t.closest("[data-jtake]"))ev="Jobs: took a job";
   if(ev)track(ev);
 },true);
 /* ---------- jobs board ---------- */
 function renderJobs(){
   if(!$("jobList"))return;
   const isP=isOwner,cut=addDays(todayKey(),-14);
-  const list=jobs.filter(j=>j.st!=="ok"||(j.okOn||"")>=cut).slice().sort((a,b)=>({done:0,open:1,ok:2}[a.st]-{done:0,open:1,ok:2}[b.st]));
+  const list=jobs.filter(j=>j.st!=="ok"||(j.okOn||"")>=cut).slice().sort((a,b)=>({done:0,taken:1,open:2,ok:3}[a.st]-{done:0,taken:1,open:2,ok:3}[b.st]));
   $("jobIntro").textContent=isP?"Add one-off jobs with a price. Archie ticks them off, you check and approve, and the money goes on that week's pay.":"Extra jobs from Pez, Grace, Dad or Luce. Each one pays cash on top of your XP pot once a parent has checked it.";
   $("jobList").innerHTML=list.length?list.map(j=>{
-    const sub=j.st==="open"?("Added by "+esc(j.by||"a parent")+(j.due?" · do by "+niceDate(j.due):"")):j.st==="done"?"Done "+niceDate(j.doneOn)+", waiting for a parent to check":"Approved by "+esc(j.okBy||"")+", on the pay for "+niceDate(mondayOf(j.doneOn));
+    const sub=j.st==="taken"?("Archie's doing this, since "+niceDate(j.takenOn||j.on)+(j.due?" · do by "+niceDate(j.due):"")):j.st==="open"?("Added by "+esc(j.by||"a parent")+(j.due?" · do by "+niceDate(j.due):"")):j.st==="done"?"Done "+niceDate(j.doneOn)+", waiting for a parent to check":"Approved by "+esc(j.okBy||"")+", on the pay for "+niceDate(mondayOf(j.doneOn));
     let btn="";
-    if(j.st==="open")btn=isP?'<button class="x" data-jdel="'+j.id+'">Remove</button>':'<button data-jdone="'+j.id+'">Done it</button>';
+    if(j.st==="open")btn=isP?'<button class="x" data-jdel="'+j.id+'">Remove</button>':'<button data-jtake="'+j.id+'">I\'ll do it</button>';
+    else if(j.st==="taken")btn=isP?'<button class="x" data-jdel="'+j.id+'">Remove</button>':'<button data-jdone="'+j.id+'">Done it</button><button class="x" data-jdrop="'+j.id+'">Drop it</button>';
     else if(j.st==="done")btn=isP?'<button class="ok" data-jok="'+j.id+'">Approve</button><button class="x" data-jback="'+j.id+'">Not yet</button>':'<button class="x" data-jback="'+j.id+'">Undo</button>';
     else if(isP)btn='<button class="x" data-junok="'+j.id+'">Undo</button>';
     return '<div class="job '+(j.st==="done"?"wait":j.st==="ok"?"okd":"")+'"><div class="jt"><b>'+esc(j.t)+'</b><small>'+sub+'</small></div><div class="jp">'+gbp(+j.pay||0)+'</div>'+btn+'</div>';
   }).join(""):'<p style="margin:0">No jobs on the board right now.</p>';
   setHTML("jobAdd",isP?'<div class="jobform"><textarea class="jtx" id="jobT" maxlength="240" rows="3" placeholder="What needs doing, e.g. Wash the car, inside and out. Hoover the seats and boot too."></textarea><input class="jpay" id="jobP" type="number" inputmode="decimal" min="0.5" step="0.5" placeholder="£"><input class="jdue" id="jobD" type="date" title="Do by (optional)"><button id="jobGo">Add job</button></div>':'');
 }
+function renderQuestJobs(){
+  const el=$("questJobs");if(!el)return;
+  const live=jobs.filter(j=>j.st==="open"||j.st==="taken"||j.st==="done");
+  if(!live.length){el.innerHTML="";return;}
+  el.innerHTML='<div class="card qjobs" id="qjCard"><h3>Paid jobs <span class="small">cash on top of your pot</span></h3>'+live.map(j=>{
+    let btn="";
+    if(isOwner)btn='<span class="small">'+(j.st==="open"?"Open":j.st==="taken"?"Archie's on it":"To check")+'</span>';
+    else if(j.st==="open")btn='<button data-jtake="'+j.id+'">I\'ll do it</button>';
+    else if(j.st==="taken")btn='<button data-jdone="'+j.id+'">Done it</button>';
+    else btn='<span class="small">Waiting for a check</span>';
+    return '<div class="job"><div class="jt"><b>'+esc(j.t)+'</b>'+(j.due?'<small>Do by '+niceDate(j.due)+'</small>':'')+'</div><div class="jp">'+gbp(+j.pay||0)+'</div>'+btn+'</div>';
+  }).join("")+'</div>';
+}
 function saveJobs(){persist("jobs/board",()=>({items:jobs}));}
 function nudge(kind,j){api("nudge",{method:"POST",body:{kind:kind,text:j.t,pay:j.pay}}).catch(()=>{});}
-$("jobCard").addEventListener("click",e=>{
+function jobClick(e){
   const b=e.target.closest("button");if(!b)return;
   const who=(me&&me.name)||"";
   if(b.id==="jobGo"){
@@ -921,16 +961,20 @@ $("jobCard").addEventListener("click",e=>{
     const j={id:Date.now().toString(36),t:t,pay:pay,due:$("jobD").value||"",st:"open",on:todayKey(),by:who};
     jobs=jobs.concat([j]);$("jobT").value="";$("jobP").value="";$("jobD").value="";renderAll();saveJobs();nudge("job-new",j);note("Job added. Archie gets a reminder.",2000);return;
   }
-  const id=b.dataset.jdone||b.dataset.jok||b.dataset.jback||b.dataset.jdel||b.dataset.junok;if(!id)return;
+  const id=b.dataset.jdone||b.dataset.jok||b.dataset.jback||b.dataset.jdel||b.dataset.junok||b.dataset.jtake||b.dataset.jdrop;if(!id)return;
   const j=jobs.find(x=>x.id===id);if(!j)return;
   jobs=jobs.map(x=>Object.assign({},x));const k=jobs.find(x=>x.id===id);
-  if(b.dataset.jdone){k.st="done";k.doneOn=todayKey();nudge("job-done",k);note("Nice. A parent will check it and add "+gbp(+k.pay)+" to this week.",2500);}
+  if(b.dataset.jtake){k.st="taken";k.takenOn=todayKey();nudge("job-taken",k);note("It's yours. Tap Done it when it's finished.",2200);}
+  else if(b.dataset.jdrop){k.st="open";delete k.takenOn;}
+  else if(b.dataset.jdone){k.st="done";k.doneOn=todayKey();nudge("job-done",k);note("Nice. A parent will check it and add "+gbp(+k.pay)+" to this week.",2500);}
   else if(b.dataset.jok){k.st="ok";k.okOn=todayKey();k.okBy=who;}
   else if(b.dataset.jback){k.st="open";delete k.doneOn;}
   else if(b.dataset.junok){k.st="done";delete k.okOn;delete k.okBy;}
   else if(b.dataset.jdel){jobs=jobs.filter(x=>x.id!==id);}
   renderAll();saveJobs();
-});
+}
+$("jobCard").addEventListener("click",jobClick);
+$("questJobs").addEventListener("click",jobClick);
 
 /* ---------- insights (parents) ---------- */
 let ins=null,insOpen=null,insLoading=false;
@@ -949,7 +993,7 @@ function insTicks(k){
   return m;
 }
 function insFlagsFor(k){
-  const out=[],tk=insTicks(k),ts=tasksFor(dow(k));
+  const out=[],tk=insTicks(k),ts=dayTasks(k);
   const ar=Object.keys(tk).filter(q=>tk[q].by==="archie").map(q=>({q:q,at:tk[q].at})).sort((a,b)=>a.at<b.at?-1:1);
   const late=[];
   ar.forEach(r=>{
@@ -995,7 +1039,7 @@ function renderInsights(){
     if(insOpen===k){
       const tkm=insTicks(k),done=(days[k]&&days[k].done)||{};
       h+='<div>'+(op?'<p class="small" style="margin:4px 0">Opened the app '+op+' time'+(op>1?"s":"")+' this day.</p>':'');
-      tasksFor(dow(k)).forEach(t=>{
+      dayTasks(k).forEach(t=>{
         const d=done[t.id],x=xs[t.id],lg=tkm[t.id];
         const by=lg&&lg.by!=="archie"?" by "+(((ins.members||[]).find(m=>m.id===lg.by)||{}).name||lg.by):"";
         const sub=x?"Taken back by "+esc(x.by||"")+" on "+niceDate(x.on):d?("Ticked"+(lg?" at "+hhmm(lg.at)+(dayOfIso(lg.at)!==k?" on "+niceDate(dayOfIso(lg.at)):""):", time not recorded")+by):"Not ticked";
@@ -1009,7 +1053,7 @@ function renderInsights(){
   const start=Object.keys(days).sort()[0]||tk,from=addDays(tk,-27)>start?addDays(tk,-27):start,stat={};
   for(let k=from;k<=tk;k=addDays(k,1)){
     const done=(days[k]&&days[k].done)||{},xs=(days[k]&&days[k].x)||{};
-    tasksFor(dow(k)).forEach(t=>{const key=t.text;stat[key]=stat[key]||{n:0,of:0};stat[key].of++;if(done[t.id]&&!xs[t.id])stat[key].n++;});
+    dayTasks(k).filter(t=>!t.bonus).forEach(t=>{const key=t.text;stat[key]=stat[key]||{n:0,of:0};stat[key].of++;if(done[t.id]&&!xs[t.id])stat[key].n++;});
   }
   const rows=Object.keys(stat).map(q=>({q:q,n:stat[q].n,of:stat[q].of,r:stat[q].n/stat[q].of})).sort((a,b)=>a.r-b.r||b.of-a.of);
   const qr=r=>'<div class="qrow '+(r.r<.25?"low":"")+'"><span>'+esc(r.q)+'</span><div class="qb"><i style="width:'+Math.round(r.r*100)+'%"></i></div><b>'+r.n+' of '+r.of+'</b></div>';
@@ -1044,7 +1088,7 @@ $("v-insights").addEventListener("click",e=>{
   }
   const r=e.target.closest(".drow");if(r){insOpen=insOpen===r.dataset.ik?null:r.dataset.ik;renderInsights();}
 });
-function renderAll(){if(ins)renderInsights();renderJobs();renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
+function renderAll(){if(ins)renderInsights();renderJobs();renderQuestJobs();renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
 
 /* ---------- saving ---------- */
 function note(t,ms){const n=$("note");n.textContent=t;n.style.display="block";clearTimeout(n._t);if(ms)n._t=setTimeout(()=>n.style.display="none",ms);}

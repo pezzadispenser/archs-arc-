@@ -67,7 +67,7 @@ const MORNING: Record<number, { up: string; leave: string; train: string }> = {
 
 function remindersFor(k: string, where: string) {
   const d = dow(k), out: { id: string; at: string; title: string; body: string }[] = [];
-  const atPez = where === "pez" || where === "";
+  const atPez = where === "pez" || where === "grace" || where === "";
   if (d >= 1 && d <= 5 && !isHoliday(k)) {
     const m = MORNING[d];
     out.push({ id: "up", at: m.up, title: "Morning quest", body: atPez ? `Up now. Your train is the ${m.train} from Ashwell.` : "Up now. Check your leave time." });
@@ -123,7 +123,7 @@ function buildIcs(stay: Record<string, { where?: string }>, homework: { t: strin
     const where = v.where === "pez" || v.where === "grace" || v.where === "dad" ? v.where : (weekType(k) === "dad" ? "dad" : "");
     if (d >= 1 && d <= 5 && !isHoliday(k)) {
       for (const [s, e, t, room] of LESSONS[d]) ev(k + "-" + t.replace(/\W/g, "").toLowerCase(), k, s, e, t, room + ", Long Road Sixth Form College");
-      if (where !== "dad" && where !== "grace") {
+      if (where !== "dad") {
         const m = MORNING[d];
         ev(k + "-train", k, m.train.padStart(5, "0"), TRAIN_ARR[d], "Train " + m.train + " Ashwell to Cambridge South", "Ashwell & Morden station", "Leave the house by " + m.leave + ". Up by " + m.up + ".");
       }
@@ -173,7 +173,8 @@ function jobsOk(before: Job[], after: Job[]) {
     const o = b.get(a.id);
     if (!o || o.t !== a.t || o.pay !== a.pay) return false;
     if (o.st === a.st) return true;
-    return (o.st === "open" && a.st === "done") || (o.st === "done" && a.st === "open");
+    const ok: Record<string, string[]> = { open: ["taken", "done"], taken: ["open", "done"], done: ["open", "taken"] };
+    return (ok[o.st] || []).includes(a.st);
   });
 }
 
@@ -290,6 +291,10 @@ Deno.serve(async (req) => {
       let n = 0;
       if (kind === "job-new" && me.role === "parent") n = await pushTo("archie", { title: "New job on the board", body: t + money, tag: "job" });
       if (kind === "strike" && me.role === "parent") n = await pushTo("archie", { title: "Quest taken back", body: t + " didn't happen, so the XP is off. Talk to whoever took it back if that's wrong.", tag: "strike" });
+      if (kind === "job-taken" && me.role !== "parent") {
+        const { data: ps } = await SB.from("members").select("id").eq("role", "parent");
+        for (const x of ps || []) n += await pushTo(x.id, { title: "Archie's taken a job", body: t + money, tag: "jobtaken" });
+      }
       if (kind === "job-done" && me.role !== "parent") {
         const { data: ps } = await SB.from("members").select("id").eq("role", "parent");
         for (const x of ps || []) n += await pushTo(x.id, { title: "Job done, check it", body: t + money, tag: "jobdone" });
