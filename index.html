@@ -224,13 +224,13 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
 .qrow .qb{width:70px;height:6px;background:#2a2740;border-radius:3px;overflow:hidden}.qrow .qb i{display:block;height:100%;background:var(--green)}
 .qrow.low .qb i{background:#ff3d6e}
 .job{display:flex;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
-.job .jt{flex:1}.job .jt small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.job .jt{flex:1;min-width:0;overflow-wrap:anywhere}.job .jt small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
 .job .jp{font:700 18px Rajdhani,sans-serif}
 .job button{border:0;background:var(--gold);color:#fff;font:700 12px Inter;padding:8px 10px}
 .job button.ok{background:#1f8f5a}.job button.x{background:transparent;color:var(--muted);padding:4px 6px}
 .job.wait .jt b{color:var(--violet)}.job.okd{opacity:.55}
-.jobform{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.jobform input,.jobform select{padding:9px;border:1px solid var(--line);background:#0f0e17;color:inherit;font:13px Inter;border-radius:8px}
-.jobform .jtx{flex:1 1 100%}.jobform .jpay{width:90px}.jobform .jdue{flex:1}
+.jobform{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.jobform input,.jobform select,.jobform textarea{padding:9px;border:1px solid var(--line);background:#0f0e17;color:inherit;font:13px Inter;border-radius:8px}
+.jobform .jtx{flex:1 1 100%;resize:vertical;min-height:64px;line-height:1.4}.jobform .jpay{width:90px}.jobform .jdue{flex:1}
 .jobform button{border:0;background:var(--gold);color:#fff;font:700 13px Inter;padding:9px 14px;border-radius:8px}
 .pay{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
 .pay:first-of-type{border-top:0}
@@ -748,9 +748,10 @@ function renderAlarms(){
 }
 
 /* ---------- reward ideas ---------- */
+function setHTML(id,h){const el=$(id);if(el&&el._h!==h){el._h=h;el.innerHTML=h;}}
 function renderIdeas(){
-  $("ideas").innerHTML=ideas.length?ideas.map((x,i)=>'<div class="idea"><span>'+esc(x.t)+'</span>'+(isOwner?'<input type="number" inputmode="numeric" placeholder="XP" id="ix'+i+'"><button data-iadd="'+i+'">Add</button><button class="x" data-idel="'+i+'">×</button>':'')+'</div>').join(""):'<p style="margin:0">No ideas yet.</p>';
-  $("ideaEdit").innerHTML='<div class="addr"><input class="rt" id="ideaT" maxlength="80" placeholder="e.g. pick Friday\'s takeaway"><button id="ideaAdd">Suggest</button></div>';
+  setHTML("ideas",ideas.length?ideas.map((x,i)=>'<div class="idea"><span>'+esc(x.t)+'</span>'+(isOwner?'<input type="number" inputmode="numeric" placeholder="XP" id="ix'+i+'"><button data-iadd="'+i+'">Add</button><button class="x" data-idel="'+i+'">×</button>':'')+'</div>').join(""):'<p style="margin:0">No ideas yet.</p>');
+  setHTML("ideaEdit",'<div class="addr"><input class="rt" id="ideaT" maxlength="80" placeholder="e.g. pick Friday\'s takeaway"><button id="ideaAdd">Suggest</button></div>');
 }
 
 const TIERS=[[500,5],[750,10],[950,15],[1150,20]];
@@ -814,8 +815,8 @@ function renderTrophies(){
   ];
   $("badges").innerHTML=B.map(b=>'<div class="badge '+(b[3]?"got":"")+'"><div class="ic">'+b[0]+'</div><b>'+b[1]+'</b>'+b[2]+'</div>').join("");
   const rs=rewards.slice().sort((a,b)=>a.pts-b.pts);
-  $("rewards").innerHTML=rs.length?rs.map((r,i)=>'<div class="reward '+(tp>=r.pts?"got":"")+'"><div class="rp">'+r.pts+' XP</div><div class="rt">'+esc(r.text)+'</div>'+(isOwner?'<button data-del="'+i+'" aria-label="Remove">×</button>':"")+'</div>').join(""):'<p style="margin:0">No rewards set yet.</p>';
-  $("rewardEdit").innerHTML=isOwner?'<div class="addr"><input class="pts" id="rwP" type="number" inputmode="numeric" placeholder="XP"><input class="rt" id="rwT" placeholder="Reward, e.g. pick the takeaway"><button id="rwAdd">Add</button></div>':"";
+  setHTML("rewards",rs.length?rs.map((r,i)=>'<div class="reward '+(tp>=r.pts?"got":"")+'"><div class="rp">'+r.pts+' XP</div><div class="rt">'+esc(r.text)+'</div>'+(isOwner?'<button data-del="'+i+'" aria-label="Remove">×</button>':"")+'</div>').join(""):'<p style="margin:0">No rewards set yet.</p>');
+  setHTML("rewardEdit",isOwner?'<div class="addr"><input class="pts" id="rwP" type="number" inputmode="numeric" placeholder="XP"><input class="rt" id="rwT" placeholder="Reward, e.g. pick the takeaway"><button id="rwAdd">Add</button></div>':"");
 }
 
 
@@ -907,7 +908,7 @@ function renderJobs(){
     else if(isP)btn='<button class="x" data-junok="'+j.id+'">Undo</button>';
     return '<div class="job '+(j.st==="done"?"wait":j.st==="ok"?"okd":"")+'"><div class="jt"><b>'+esc(j.t)+'</b><small>'+sub+'</small></div><div class="jp">'+gbp(+j.pay||0)+'</div>'+btn+'</div>';
   }).join(""):'<p style="margin:0">No jobs on the board right now.</p>';
-  $("jobAdd").innerHTML=isP?'<div class="jobform"><input class="jtx" id="jobT" maxlength="70" placeholder="e.g. Wash the car, inside and out"><input class="jpay" id="jobP" type="number" inputmode="decimal" min="0.5" step="0.5" placeholder="£"><input class="jdue" id="jobD" type="date" title="Do by (optional)"><button id="jobGo">Add job</button></div>':'';
+  setHTML("jobAdd",isP?'<div class="jobform"><textarea class="jtx" id="jobT" maxlength="240" rows="3" placeholder="What needs doing, e.g. Wash the car, inside and out. Hoover the seats and boot too."></textarea><input class="jpay" id="jobP" type="number" inputmode="decimal" min="0.5" step="0.5" placeholder="£"><input class="jdue" id="jobD" type="date" title="Do by (optional)"><button id="jobGo">Add job</button></div>':'');
 }
 function saveJobs(){persist("jobs/board",()=>({items:jobs}));}
 function nudge(kind,j){api("nudge",{method:"POST",body:{kind:kind,text:j.t,pay:j.pay}}).catch(()=>{});}
@@ -918,7 +919,7 @@ $("jobCard").addEventListener("click",e=>{
     const t=$("jobT").value.trim(),pay=Math.round(parseFloat($("jobP").value)*2)/2;
     if(!t||!(pay>0)){note("Add what the job is and how much it pays.",2500);return;}
     const j={id:Date.now().toString(36),t:t,pay:pay,due:$("jobD").value||"",st:"open",on:todayKey(),by:who};
-    jobs=jobs.concat([j]);renderAll();saveJobs();nudge("job-new",j);note("Job added. Archie gets a reminder.",2000);return;
+    jobs=jobs.concat([j]);$("jobT").value="";$("jobP").value="";$("jobD").value="";renderAll();saveJobs();nudge("job-new",j);note("Job added. Archie gets a reminder.",2000);return;
   }
   const id=b.dataset.jdone||b.dataset.jok||b.dataset.jback||b.dataset.jdel||b.dataset.junok;if(!id)return;
   const j=jobs.find(x=>x.id===id);if(!j)return;
@@ -1142,6 +1143,7 @@ $("v-trophies").addEventListener("click",e=>{
     const p=parseInt($("rwP").value,10),tx=$("rwT").value.trim();
     if(!p||!tx)return;
     rewards=rewards.concat([{pts:p,text:tx.slice(0,80)}]);
+    $("rwP").value="";$("rwT").value="";
     renderTrophies();persist("config/rewards",()=>({items:rewards,paid:paid}));
   }else if(t.dataset&&t.dataset.del!==undefined){
     const rs=rewards.slice().sort((a,b)=>a.pts-b.pts);const gone=rs[+t.dataset.del];
@@ -1173,7 +1175,7 @@ $("hwList").addEventListener("click",e=>{
 });
 $("v-trophies").addEventListener("click",e=>{
   const t=e.target;
-  if(t.id==="ideaAdd"){const v=$("ideaT").value.trim();if(!v)return;ideas=ideas.concat([{t:v.slice(0,80)}]);renderIdeas();persist("ideas/list",()=>({items:ideas}));note("Sent.",1500);}
+  if(t.id==="ideaAdd"){const v=$("ideaT").value.trim();if(!v)return;ideas=ideas.concat([{t:v.slice(0,80)}]);$("ideaT").value="";renderIdeas();persist("ideas/list",()=>({items:ideas}));note("Sent.",1500);}
   else if(t.dataset&&t.dataset.iadd!==undefined){const i=+t.dataset.iadd,p=parseInt($("ix"+i).value,10);if(!p)return;rewards=rewards.concat([{pts:p,text:ideas[i].t}]);ideas=ideas.filter((x,j)=>j!==i);renderAll();persist("config/rewards",()=>({items:rewards,paid:paid}));persist("ideas/list",()=>({items:ideas}));}
   else if(t.dataset&&t.dataset.idel!==undefined){ideas=ideas.filter((x,j)=>j!==+t.dataset.idel);renderIdeas();persist("ideas/list",()=>({items:ideas}));}
 });
