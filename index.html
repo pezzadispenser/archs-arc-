@@ -206,6 +206,23 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
 .task.done .acts,.task.done .tip{display:none}
 .tip{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4;display:none}
 .tip.show{display:block}
+.tabs{overflow-x:auto}.tabs.six button{font-size:12px;padding:10px 2px}
+.task.struck .txt{color:var(--muted);text-decoration:line-through}.task.struck .box{border-color:#ff3d6e}
+.sx{font-size:11px;color:#ff3d6e;margin-top:3px;text-decoration:none}
+.glance{display:grid;grid-template-columns:1fr 1fr;gap:8px}.glance div{background:#0f0e17;border:1px solid var(--line);padding:9px;border-radius:8px}
+.glance b{display:block;font:700 18px Rajdhani,sans-serif}.glance small{color:var(--muted);font-size:11px}
+.flag{padding:8px 0;border-top:1px solid var(--line);font-size:13px}.flag b{color:#ffb020}.flag small{display:block;color:var(--muted);font-size:11px}
+.drow{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:13px;cursor:pointer}
+.drow .dd{width:74px}.drow .dd small{display:block;color:var(--muted);font-size:11px}
+.drow .bar{flex:1;height:8px;background:#2a2740;border-radius:4px;overflow:hidden}.drow .bar i{display:block;height:100%;background:var(--violet)}
+.drow .bar i.full{background:var(--gold)}.drow .dx{width:54px;text-align:right;font-size:12px}.drow.none .dd b{color:#ff3d6e}
+.dq{display:flex;gap:8px;align-items:center;padding:6px 0 6px 10px;border-left:2px solid var(--line);font-size:12px}
+.dq .qt2{flex:1}.dq .qt2 small{display:block;color:var(--muted);font-size:11px}.dq.miss .qt2{color:var(--muted)}.dq.x .qt2{text-decoration:line-through;color:#ff3d6e}
+.dq button{border:1px solid #ff3d6e;background:transparent;color:#ff3d6e;font:600 11px Inter;padding:5px 8px;border-radius:6px}
+.dq button.back{border-color:var(--muted);color:var(--muted)}
+.qrow{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:12px}.qrow span{flex:1}.qrow b{width:64px;text-align:right}
+.qrow .qb{width:70px;height:6px;background:#2a2740;border-radius:3px;overflow:hidden}.qrow .qb i{display:block;height:100%;background:var(--green)}
+.qrow.low .qb i{background:#ff3d6e}
 .job{display:flex;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
 .job .jt{flex:1}.job .jt small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
 .job .jp{font:700 18px Rajdhani,sans-serif}
@@ -248,6 +265,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
     <button data-v="week">Week</button>
     <button data-v="tools">Tools</button>
     <button data-v="trophies">Rewards</button>
+    <button data-v="insights" id="insTab" style="display:none">Insights</button>
   </nav>
   <section id="v-today" class="on">
     <div class="days" id="dayPicker"></div>
@@ -331,6 +349,13 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
       <p>Ready-made messages. Tap WhatsApp and pick the family chat, or Text, or Copy and paste it anywhere.</p>
       <div id="texts"></div>
     </div>
+  </section>
+  <section id="v-insights">
+    <div class="card"><h3>At a glance</h3><div id="insGlance"><p class="small">Loading...</p></div></div>
+    <div class="card"><h3>Worth a look</h3><p>Ticks that don't add up. Ticks are timed by the server from 2 Dec, so they can't be faked.</p><div id="insFlags"></div></div>
+    <div class="card"><h3>Day by day</h3><p>Tap a day to see each quest, when it was ticked and by whom. If something didn't happen, tap "Didn't happen": the XP comes off and Archie gets told.</p><div id="insDays"></div></div>
+    <div class="card"><h3>Quest by quest</h3><p>Last 4 weeks. How often each quest gets ticked when it's on the list.</p><div id="insQuests"></div></div>
+    <div class="card"><h3>Week by week</h3><div id="insWeeks"></div></div>
   </section>
   <section id="v-trophies">
     <div class="card" id="jobCard"><h3>Jobs board</h3><p id="jobIntro"></p><div id="jobList"></div><div id="jobAdd"></div></div>
@@ -479,6 +504,7 @@ function chipsFor(t){
   return (out.length?'<div class="acts">'+out.join("")+'</div>':"")+(t.tip?'<div class="tip">'+esc(t.tip)+'</div>':"");
 }
 function showTab(v){
+  if(v==="insights")loadInsights();
   document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x.dataset.v===v));
   document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));
   window.scrollTo(0,0);
@@ -511,7 +537,8 @@ let selKey=todayKey();
 let lastPerfectShown={};
 
 function score(k){
-  const ts=tasksFor(dow(k)), done=(days[k]&&days[k].done)||{};
+  const ts=tasksFor(dow(k)), done0=(days[k]&&days[k].done)||{}, xs=(days[k]&&days[k].x)||{};
+  const done={};Object.keys(done0).forEach(q=>{if(done0[q]&&!xs[q])done[q]=true;});
   let pts=0,n=0,on=false;
   ts.forEach(t=>{if(done[t.id]){pts+=t.p;n++;if(t.ontime)on=true;}});
   const perfect=n===ts.length&&ts.length>0;
@@ -545,7 +572,7 @@ function bestStreak(){
   while(k<=end){if(isCollegeDay(k)){if(score(k).onTime){cur++;best=Math.max(best,cur);}else if(k!==end){const m=mondayOf(k);if(!used[m])used[m]=1;else cur=0;}}k=addDays(k,1);}
   return best;
 }
-function countDone(id){return Object.keys(days).filter(k=>days[k].done&&days[k].done[id]).length;}
+function countDone(id){return Object.keys(days).filter(k=>days[k].done&&days[k].done[id]&&!(days[k].x&&days[k].x[id])).length;}
 function perfectWeek(){
   const mons=new Set(Object.keys(days).map(mondayOf));
   for(const m of mons){let ok=true;for(let i=0;i<7;i++){if(!score(addDays(m,i)).perfect){ok=false;break;}}if(ok)return true;}
@@ -595,13 +622,15 @@ function renderToday(){
   $("ring").innerHTML='<svg width="56" height="56"><circle cx="28" cy="28" r="22" fill="none" stroke="#2a2740" stroke-width="6"/><circle cx="28" cy="28" r="22" fill="none" stroke="'+(s.perfect?"#ff3d6e":"#9b7bff")+'" stroke-width="6" stroke-linecap="round" stroke-dasharray="'+(C*pct)+' '+C+'" transform="rotate(-90 28 28)"/><text x="28" y="33" text-anchor="middle" fill="#f2f0fa" font-size="14" font-weight="800" font-family="Rajdhani,Inter">'+s.n+'/'+s.total+'</text></svg><div class="t"><b>'+s.pts+' XP'+(s.perfect?" · Full clear":"")+'</b>'+(s.perfect?"Every quest cleared. +50 XP banked.":"Clear them all for a +50 XP full clear bonus.")+'</div>';
   const editable=canTick(selKey);
   $("lockMsg").textContent=editable?"":(selKey>tk?"Next episode. Unlocks on the day.":"This day is locked.");
-  const done=(days[selKey]&&days[selKey].done)||{};
+  const done0=(days[selKey]&&days[selKey].done)||{},xs=(days[selKey]&&days[selKey].x)||{};
+  const done={};Object.keys(done0).forEach(q=>{if(done0[q]&&!xs[q])done[q]=true;});
   let out="";
   PLAN[dw].secs.forEach(sec=>{
     const got=sec[1].filter(t=>done[t.id]).length;
     out+='<div class="sec"><h3>'+esc(sec[0])+' quests<span>'+got+'/'+sec[1].length+'</span></h3>';
     sec[1].forEach(t=>{
-      out+='<div class="task '+(done[t.id]?"done ":"")+(t.key?"key ":"")+(editable?"":"locked")+'" data-id="'+t.id+'"><div class="box"></div><div class="txt">'+esc(t.text)+chipsFor(t)+'</div><div class="p">+'+t.p+'</div></div>';
+      const sx=xs[t.id];
+      out+='<div class="task '+(done[t.id]?"done ":"")+(sx?"struck ":"")+(t.key?"key ":"")+(editable?"":"locked")+'" data-id="'+t.id+'"><div class="box"></div><div class="txt">'+esc(t.text)+(sx?'<div class="sx">Taken back by '+esc(sx.by||"a parent")+': didn\'t happen</div>':chipsFor(t))+'</div><div class="p">'+(sx?"0":"+"+t.p)+'</div></div>';
     });
     out+="</div>";
   });
@@ -874,7 +903,106 @@ $("jobCard").addEventListener("click",e=>{
   else if(b.dataset.jdel){jobs=jobs.filter(x=>x.id!==id);}
   renderAll();saveJobs();
 });
-function renderAll(){renderJobs();renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
+
+/* ---------- insights (parents) ---------- */
+let ins=null,insOpen=null,insLoading=false;
+const hhmm=iso=>new Date(iso).toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+const dayOfIso=iso=>keyOf(new Date(iso));
+const INSHOUSE={pez:"Pez's",grace:"Grace's",dad:"Dad's",'':"not set"};
+async function loadInsights(){
+  if(!isOwner||insLoading)return;insLoading=true;
+  try{ins=await api("insights");renderInsights();}catch(e){if($("insGlance"))$("insGlance").innerHTML='<p class="small">Couldn\'t load just now.</p>';}
+  insLoading=false;
+}
+function qText(k,id){if(id==="focus")return "25 min training session";const t=tasksFor(dow(k)).find(x=>x.id===id);return t?t.text:id;}
+function insTicks(k){
+  // latest archie tick per quest for day k, from the server log
+  const m={};(ins.log||[]).forEach(r=>{if(r.day!==k||r.action==="open")return;if(r.action==="tick")m[r.quest]={at:r.at,by:r.by};else if(r.action==="untick")delete m[r.quest];});
+  return m;
+}
+function insFlagsFor(k){
+  const out=[],tk=insTicks(k),ts=tasksFor(dow(k));
+  const ar=Object.keys(tk).filter(q=>tk[q].by==="archie").map(q=>({q:q,at:tk[q].at})).sort((a,b)=>a.at<b.at?-1:1);
+  const late=[];
+  ar.forEach(r=>{
+    const t=ts.find(x=>x.id===r.q),when=hhmm(r.at),dk=dayOfIso(r.at);
+    if(dk>k&&(dk>addDays(k,1)||when>="04:00"))late.push(r);
+    else if(t&&t.ontime&&when>"11:00")out.push({k:k,t:"Out-of-the-door quest ticked late",d:qText(k,r.q)+" was ticked at "+when});
+    else if(/-up$/.test(r.q)&&when>"12:00")out.push({k:k,t:"Getting up ticked late",d:qText(k,r.q)+" was ticked at "+when});
+  });
+  if(late.length)out.push({k:k,t:late.length+" quest"+(late.length>1?"s":"")+" ticked the next day",d:"First at "+hhmm(late[0].at)+" on "+niceDate(dayOfIso(late[0].at))+": "+late.slice(0,4).map(r=>qText(k,r.q).split(":")[0]).join(", ")+(late.length>4?" and more":"")});
+  for(let i=0;i<ar.length;i++){let j=i;while(j+1<ar.length&&new Date(ar[j+1].at)-new Date(ar[i].at)<=180000)j++;
+    if(j-i+1>=6){out.push({k:k,t:(j-i+1)+" quests ticked in one go",d:"All within 3 minutes at "+hhmm(ar[i].at)+". Worth a quick check they all happened."});i=j;}}
+  Object.keys(tk).forEach(q=>{if(tk[q].by!=="archie"){const m=(ins.members||[]).find(x=>x.id===tk[q].by);out.push({k:k,t:"Ticked by "+(m?m.name:tk[q].by),d:qText(k,q)});}});
+  return out;
+}
+function renderInsights(){
+  if(!$("insGlance")||!ins)return;
+  const tk=todayKey(),arch=(ins.members||[]).find(m=>m.id==="archie")||{};
+  const last14=[];for(let i=0;i<14;i++)last14.push(addDays(tk,-i));
+  const used=last14.filter(k=>score(k).n>0||(days[k]&&days[k].focus)).length;
+  const opens=(ins.log||[]).filter(r=>r.action==="open"&&r.by==="archie");
+  const lastTick=(ins.log||[]).filter(r=>r.by==="archie"&&r.action==="tick").pop();
+  const ago=iso=>{if(!iso)return "not yet";const m=Math.max(0,Math.round((Date.now()-new Date(iso))/60000));return m<2?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" hours ago":Math.round(m/1440)+" days ago";};
+  const mon=mondayOf(tk),wx=weekXP(mon),prev=[1,2,3].map(i=>weekXP(addDays(mon,-7*i))),avg=Math.round(prev.reduce((a,b)=>a+b,0)/3);
+  const remOn=(ins.reminders||[]).includes("archie");
+  $("insGlance").innerHTML='<div class="glance">'+
+    '<div><b>'+ago(arch.last_seen)+'</b><small>Last had the app open</small></div>'+
+    '<div><b>'+(lastTick?ago(lastTick.at):"none logged")+'</b><small>Last tick</small></div>'+
+    '<div><b>'+used+' of 14</b><small>Days with any ticks, last 2 weeks</small></div>'+
+    '<div><b>'+wx+' XP</b><small>This week (avg of last 3: '+avg+')</small></div>'+
+    '<div><b>'+opens.filter(r=>r.day>=addDays(tk,-6)).length+'</b><small>Times he opened it, last 7 days</small></div>'+
+    '<div><b>'+(remOn?"On":"Off")+'</b><small>His reminders</small></div></div>'+
+    '<p class="small" style="margin:8px 0 0">App opens and tick times are recorded from 2 Dec. Earlier days only show what was ticked.</p>';
+  // flags
+  const fl=[];last14.forEach(k=>insFlagsFor(k).forEach(f=>fl.push(f)));
+  last14.slice(1).forEach(k=>{if(isCollegeDay(k)&&!isHoliday(k)&&score(k).n===0)fl.push({k:k,t:"Nothing ticked",d:"College day at "+(INSHOUSE[whereOf(k)]||"?")+", no quests ticked at all"});});
+  fl.sort((a,b)=>a.k<b.k?1:-1);
+  $("insFlags").innerHTML=fl.length?fl.slice(0,15).map(f=>'<div class="flag"><b>'+esc(f.t)+'</b> · '+SHORT[dow(f.k)]+' '+niceDate(f.k)+'<small>'+esc(f.d)+'</small></div>').join(""):'<p style="margin:0">Nothing odd in the last 2 weeks.</p>';
+  // days
+  let h="";
+  last14.forEach(k=>{
+    const s=score(k),xs=(days[k]&&days[k].x)||{},nx=Object.keys(xs).length,fk=insFlagsFor(k).length,op=opens.filter(r=>r.day===k).length;
+    h+='<div class="drow '+(s.n===0?"none":"")+'" data-ik="'+k+'"><div class="dd"><b>'+SHORT[dow(k)]+' '+parts(k)[2]+'</b><small>'+(INSHOUSE[whereOf(k)]||"")+'</small></div><div class="bar"><i class="'+(s.perfect?"full":"")+'" style="width:'+Math.round(100*s.n/Math.max(1,s.total))+'%"></i></div><div class="dx">'+s.n+'/'+s.total+(fk?' ⚑':'')+(nx?' ✕'+nx:'')+'<br><small class="small">'+s.pts+' XP</small></div></div>';
+    if(insOpen===k){
+      const tkm=insTicks(k),done=(days[k]&&days[k].done)||{};
+      h+='<div>'+(op?'<p class="small" style="margin:4px 0">Opened the app '+op+' time'+(op>1?"s":"")+' this day.</p>':'');
+      tasksFor(dow(k)).forEach(t=>{
+        const d=done[t.id],x=xs[t.id],lg=tkm[t.id];
+        const by=lg&&lg.by!=="archie"?" by "+(((ins.members||[]).find(m=>m.id===lg.by)||{}).name||lg.by):"";
+        const sub=x?"Taken back by "+esc(x.by||"")+" on "+niceDate(x.on):d?("Ticked"+(lg?" at "+hhmm(lg.at)+(dayOfIso(lg.at)!==k?" on "+niceDate(dayOfIso(lg.at)):""):", time not recorded")+by):"Not ticked";
+        h+='<div class="dq '+(x?"x":d?"":"miss")+'"><div class="qt2">'+esc(t.text)+'<small>'+sub+'</small></div>'+(x?'<button class="back" data-unx="'+t.id+'" data-xk="'+k+'">Put back</button>':d?'<button data-x="'+t.id+'" data-xk="'+k+'">Didn\'t happen</button>':'')+'</div>';
+      });
+      h+='</div>';
+    }
+  });
+  $("insDays").innerHTML=h;
+  // quests
+  const start=Object.keys(days).sort()[0]||tk,from=addDays(tk,-27)>start?addDays(tk,-27):start,stat={};
+  for(let k=from;k<=tk;k=addDays(k,1)){
+    const done=(days[k]&&days[k].done)||{},xs=(days[k]&&days[k].x)||{};
+    tasksFor(dow(k)).forEach(t=>{const key=t.text;stat[key]=stat[key]||{n:0,of:0};stat[key].of++;if(done[t.id]&&!xs[t.id])stat[key].n++;});
+  }
+  const rows=Object.keys(stat).map(q=>({q:q,n:stat[q].n,of:stat[q].of,r:stat[q].n/stat[q].of})).sort((a,b)=>a.r-b.r||b.of-a.of);
+  const qr=r=>'<div class="qrow '+(r.r<.25?"low":"")+'"><span>'+esc(r.q)+'</span><div class="qb"><i style="width:'+Math.round(r.r*100)+'%"></i></div><b>'+r.n+' of '+r.of+'</b></div>';
+  $("insQuests").innerHTML='<p class="small" style="margin:0 0 4px"><b>Least done</b></p>'+rows.slice(0,10).map(qr).join("")+'<p class="small" style="margin:10px 0 4px"><b>Most done</b></p>'+(rows.filter(r=>r.n>0).slice(-6).reverse().map(qr).join("")||'<p class="small" style="margin:0">Nothing yet.</p>');
+  // weeks
+  let wh='';for(let i=0;i<6;i++){const m=addDays(mon,-7*i);if(m<mondayOf(start))break;const w=weekMoney(m);let u=0;for(let j=0;j<7;j++){const k=addDays(m,j);if(k<=tk&&score(k).n>0)u++;}
+    wh+='<div class="qrow"><span>'+(i===0?"This week":weekLabel(m))+'<br><small class="small">'+u+' days used</small></span><div class="qb"><i style="width:'+Math.min(100,Math.round(w.xp/11.5))+'%"></i></div><b>'+w.xp+' XP<br>'+gbp(w.amt)+'</b></div>';}
+  $("insWeeks").innerHTML=wh;
+}
+$("v-insights").addEventListener("click",e=>{
+  const b=e.target.closest("button");
+  if(b&&(b.dataset.x||b.dataset.unx)){
+    const k=b.dataset.xk,id=b.dataset.x||b.dataset.unx;
+    const d=days[k]?{done:Object.assign({},days[k].done),focus:days[k].focus||0,x:Object.assign({},days[k].x||{})}:{done:{},x:{}};
+    if(b.dataset.x){d.x[id]={by:(me&&me.name)||"a parent",on:todayKey()};api("nudge",{method:"POST",body:{kind:"strike",text:qText(k,id)}}).catch(()=>{});}
+    else delete d.x[id];
+    days[k]=d;saveDay(k);renderAll();renderInsights();return;
+  }
+  const r=e.target.closest(".drow");if(r){insOpen=insOpen===r.dataset.ik?null:r.dataset.ik;renderInsights();}
+});
+function renderAll(){if(ins)renderInsights();renderJobs();renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
 
 /* ---------- saving ---------- */
 function note(t,ms){const n=$("note");n.textContent=t;n.style.display="block";clearTimeout(n._t);if(ms)n._t=setTimeout(()=>n.style.display="none",ms);}
@@ -911,6 +1039,7 @@ document.querySelector(".tabs").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
   document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id==="v-"+b.dataset.v));
+  if(b.dataset.v==="insights")loadInsights();
 });
 $("dayPicker").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;selKey=b.dataset.k;renderToday();});
 $("secs").addEventListener("click",e=>{
@@ -927,7 +1056,8 @@ $("secs").addEventListener("click",e=>{
   const el=e.target.closest(".task");if(!el||!canTick(selKey))return;
   const id=el.dataset.id,k=selKey;
   const beforeTP=totalPoints(),before=score(k);
-  const d=days[k]?{done:Object.assign({},days[k].done),focus:days[k].focus||0}:{done:{}};
+  const d=days[k]?{done:Object.assign({},days[k].done),focus:days[k].focus||0,x:Object.assign({},days[k].x||{})}:{done:{},x:{}};
+  if(d.x[id]){note("A parent took this one back. Talk to them if it did happen.",2600);return;}
   if(d.done[id])delete d.done[id];else d.done[id]=true;
   days[k]=d;
   const after=score(k);
@@ -938,7 +1068,7 @@ $("secs").addEventListener("click",e=>{
   renderAll();
   saveDay(k);
 });
-function saveDay(k){persist("days/"+k,()=>({done:days[k].done,focus:days[k].focus||0,pts:score(k).pts,perfect:score(k).perfect,onTime:score(k).onTime,updated:new Date().toISOString()}));}
+function saveDay(k){persist("days/"+k,()=>({done:days[k].done,focus:days[k].focus||0,x:days[k].x||{},pts:score(k).pts,perfect:score(k).perfect,onTime:score(k).onTime,updated:new Date().toISOString()}));}
 $("stay").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   const k=b.closest(".stay").dataset.k,v=Object.assign({},stay[k]||{});
@@ -1045,7 +1175,7 @@ $("lnPin").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin();});
 
 function applyDocs(docs){
   const nd={};
-  Object.keys(docs).forEach(p=>{if(p.indexOf("days/")===0){const k=p.slice(5);nd[k]=dirty[p]?days[k]:{done:docs[p].done||{},focus:docs[p].focus||0};}});
+  Object.keys(docs).forEach(p=>{if(p.indexOf("days/")===0){const k=p.slice(5);nd[k]=dirty[p]?days[k]:{done:docs[p].done||{},focus:docs[p].focus||0,x:docs[p].x||{}};}});
   Object.keys(dirty).forEach(p=>{if(p.indexOf("days/")===0){const k=p.slice(5);if(days[k])nd[k]=days[k];}});
   days=nd;
   if(!dirty["plan/stay"])stay=(docs["plan/stay"]&&docs["plan/stay"].days)||{};
@@ -1057,7 +1187,7 @@ function applyDocs(docs){
 let loading=false;
 async function refresh(){
   if(!token||loading)return;loading=true;
-  try{const j=await api("state");vapid=j.vapid;mySubs=j.subs||0;calUrl=j.calUrl||null;me=Object.assign({},me||{},j.me);applyDocs(j.docs||{});renderAll();renderRem();}
+  try{const j=await api("state");vapid=j.vapid;mySubs=j.subs||0;calUrl=j.calUrl||null;me=Object.assign({},me||{},j.me);applyDocs(j.docs||{});renderAll();renderRem();if(isOwner&&$("v-insights").classList.contains("on"))loadInsights();}
   catch(e){if(e.status!==401)note("Can't reach the app just now. Your last ticks may not have saved.",4000);}
   loading=false;
 }
@@ -1104,7 +1234,7 @@ document.addEventListener("click",e=>{
 });
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{});}
 
-function boot(){isOwner=!!(me&&me.role==="parent");renderFoot();renderAll();renderRem();refresh();}
+function boot(){isOwner=!!(me&&me.role==="parent");$("insTab").style.display=isOwner?"":"none";document.querySelector(".tabs").classList.toggle("six",isOwner);renderFoot();renderAll();renderRem();refresh();}
 setInterval(refresh,30000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refresh();});
 renderAll();

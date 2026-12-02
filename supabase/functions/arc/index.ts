@@ -234,6 +234,11 @@ Deno.serve(async (req) => {
       const docs: Record<string, unknown> = {};
       (data || []).forEach((r) => (docs[r.path] = r.data));
       const { data: subs } = await SB.from("push_subs").select("endpoint").eq("member_id", me.id);
+      // a new "visit" if not seen for 20 minutes
+      const { data: mm } = await SB.from("members").select("last_seen").eq("id", me.id).maybeSingle();
+      const gap = mm?.last_seen ? Date.now() - new Date(mm.last_seen).getTime() : Infinity;
+      await SB.from("members").update({ last_seen: new Date().toISOString() }).eq("id", me.id);
+      if (gap > 20 * 60e3) await SB.from("tick_log").insert({ day: londonNow().date, quest: "", action: "open", by: me.id });
       const calKey = await secret("cal");
       const calUrl = calKey ? Deno.env.get("SUPABASE_URL")!.replace(/^https:/, "webcal:") + "/functions/v1/arc/cal?k=" + calKey : null;
       return json({ docs, me, vapid: await secret("vapid_public"), subs: (subs || []).length, calUrl });
@@ -247,6 +252,23 @@ Deno.serve(async (req) => {
         if (!jobsOk(((cur?.data as { items?: Job[] })?.items) || [], (data as { items?: Job[] })?.items as Job[])) return json({ error: "Only a parent can add, change or approve jobs" }, 403);
       }
       if (typeof data !== "object" || data === null || JSON.stringify(data).length > 200000) return json({ error: "Bad data" }, 400);
+      if (String(path).startsWith("days/")) {
+        const day = String(path).slice(5);
+        const { data: cur } = await SB.from("docs").select("data").eq("path", path).maybeSingle();
+        const old = (cur?.data || {}) as { done?: Record<string, boolean>; x?: Record<string, unknown>; focus?: number };
+        const nw = data as { done?: Record<string, boolean>; x?: Record<string, unknown>; focus?: number };
+        // only a parent can strike a tick or lift a strike
+        if (me.role !== "parent") nw.x = old.x || {};
+        const rows: { day: string; quest: string; action: string; by: string }[] = [];
+        const od = old.done || {}, ndn = nw.done || {};
+        for (const q of Object.keys(ndn)) if (ndn[q] && !od[q]) rows.push({ day, quest: q, action: "tick", by: me.id });
+        for (const q of Object.keys(od)) if (od[q] && !ndn[q]) rows.push({ day, quest: q, action: "untick", by: me.id });
+        const ox = old.x || {}, nx = nw.x || {};
+        for (const q of Object.keys(nx)) if (!ox[q]) rows.push({ day, quest: q, action: "strike", by: me.id });
+        for (const q of Object.keys(ox)) if (!nx[q]) rows.push({ day, quest: q, action: "unstrike", by: me.id });
+        if ((nw.focus || 0) > (old.focus || 0)) rows.push({ day, quest: "focus", action: "tick", by: me.id });
+        if (rows.length) await SB.from("tick_log").insert(rows);
+      }
       const { error } = await SB.from("docs").upsert({ path, data, updated_at: new Date().toISOString(), updated_by: me.id });
       if (error) return json({ error: error.message }, 500);
       return json({ ok: true });
@@ -264,14 +286,24 @@ Deno.serve(async (req) => {
     }
     if (route === "nudge" && req.method === "POST") {
       const { kind, text, pay } = await req.json();
-      const t = String(text || "").slice(0, 80), money = Number(pay) > 0 ? " (£" + Number(pay) + ")" : "";
+      const t = String(text || "").slice(0, 90), money = Number(pay) > 0 ? " (£" + Number(pay) + ")" : "";
       let n = 0;
       if (kind === "job-new" && me.role === "parent") n = await pushTo("archie", { title: "New job on the board", body: t + money, tag: "job" });
+      if (kind === "strike" && me.role === "parent") n = await pushTo("archie", { title: "Quest taken back", body: t + " didn't happen, so the XP is off. Talk to whoever took it back if that's wrong.", tag: "strike" });
       if (kind === "job-done" && me.role !== "parent") {
         const { data: ps } = await SB.from("members").select("id").eq("role", "parent");
         for (const x of ps || []) n += await pushTo(x.id, { title: "Job done, check it", body: t + money, tag: "jobdone" });
       }
       return json({ ok: true, sent: n });
+    }
+    if (route === "insights" && req.method === "GET") {
+      if (me.role !== "parent") return json({ error: "Parents only" }, 403);
+      const from = addDays(londonNow().date, -42);
+      const { data: log } = await SB.from("tick_log").select("day, quest, action, at, by").gte("day", from).order("at");
+      const { data: ds } = await SB.from("docs").select("path, updated_at, updated_by").like("path", "days/%");
+      const { data: mem } = await SB.from("members").select("id, name, role, last_seen");
+      const { data: subs } = await SB.from("push_subs").select("member_id");
+      return json({ log, days: ds, members: mem, reminders: (subs || []).map((x) => x.member_id) });
     }
     if (route === "testpush" && req.method === "POST") {
       const n = await pushTo(me.id, { title: "Arch's Arc", body: "Reminders are on. You're all set.", tag: "test" });
