@@ -65,9 +65,9 @@ const MORNING: Record<number, { up: string; leave: string; train: string }> = {
   5: { up: "07:18", leave: "08:08", train: "8:18" },
 };
 
-function remindersFor(k: string, where: string) {
+function remindersFor(k: string, where: string, wake: string) {
   const d = dow(k), out: { id: string; at: string; title: string; body: string }[] = [];
-  const atPez = where === "pez" || where === "grace" || where === "";
+  const atPez = wake === "pez" || wake === "grace" || wake === "";
   if (d >= 1 && d <= 5 && !isHoliday(k)) {
     const m = MORNING[d];
     out.push({ id: "up", at: m.up, title: "Morning quest", body: atPez ? `Up now. Your train is the ${m.train} from Ashwell.` : "Up now. Check your leave time." });
@@ -130,8 +130,8 @@ function buildIcs(stay: Record<string, { where?: string }>, homework: { t: strin
   const today = londonNow().date;
   for (let i = -7; i <= 70; i++) {
     const k = addDays(today, i), d = dow(k);
-    const v = stay[k] || {};
-    const where = v.where === "pez" || v.where === "grace" || v.where === "dad" ? v.where : (weekType(k) === "dad" ? "dad" : "");
+    const pk = addDays(k, -1), v = stay[pk] || {};
+    const where = v.where === "pez" || v.where === "grace" || v.where === "dad" ? v.where : (weekType(pk) === "dad" ? "dad" : "");
     if (d >= 1 && d <= 5 && !isHoliday(k)) {
       for (const [s, e, t, room] of LESSONS[d]) ev(k + "-" + t.replace(/\W/g, "").toLowerCase(), k, s, e, t, room + ", Long Road Sixth Form College");
       if (where !== "dad") {
@@ -225,8 +225,10 @@ Deno.serve(async (req) => {
       const { data: st } = await SB.from("docs").select("data").eq("path", "plan/stay").maybeSingle();
       const v = (st?.data as { days?: Record<string, { where?: string }> })?.days?.[date] || {};
       const where = v.where === "pez" || v.where === "grace" || v.where === "dad" ? v.where : (weekType(date) === "dad" ? "dad" : "");
+      const pd = addDays(date, -1), pv = (st?.data as { days?: Record<string, { where?: string }> })?.days?.[pd] || {};
+      const wake = pv.where === "pez" || pv.where === "grace" || pv.where === "dad" ? pv.where : (weekType(pd) === "dad" ? "dad" : "");
       let n = 0;
-      for (const r of remindersFor(date, where)) {
+      for (const r of remindersFor(date, where, wake)) {
         const at = hm(r.at);
         if (mins < at || mins > at + 9) continue;
         const key = `${date}:${r.id}`;
@@ -235,7 +237,7 @@ Deno.serve(async (req) => {
         n += await pushTo("archie", { title: r.title, body: r.body, tag: r.id });
       }
       await SB.from("sent_log").delete().lt("sent_at", new Date(Date.now() - 14 * 864e5).toISOString());
-      return json({ ok: true, date, mins, where, sent: n });
+      return json({ ok: true, date, mins, where, wake, sent: n });
     }
 
     const me = await readToken(req);
@@ -264,6 +266,17 @@ Deno.serve(async (req) => {
         if (!jobsOk(((cur?.data as { items?: Job[] })?.items) || [], (data as { items?: Job[] })?.items as Job[])) return json({ error: "Only a parent can add, change or approve jobs" }, 403);
       }
       if (typeof data !== "object" || data === null || JSON.stringify(data).length > 200000) return json({ error: "Bad data" }, 400);
+      if (path === "plan/stay" && me.role !== "parent") {
+        const { date, mins } = londonNow(), keep = addDays(date, -7);
+        const { data: cur } = await SB.from("docs").select("data").eq("path", "plan/stay").maybeSingle();
+        const od = ((cur?.data as { days?: Record<string, { where?: string }> })?.days) || {}, nd = ((data as { days?: Record<string, { where?: string }> }).days) || {};
+        const keys = new Set([...Object.keys(od), ...Object.keys(nd)]);
+        for (const k of keys) {
+          if (k < keep) continue;
+          const locked = k < date || (k === date && mins >= 18 * 60);
+          if (locked && (od[k]?.where || "") !== (nd[k]?.where || "")) return json({ error: "That night is locked. Ask Pez or Grace to change it." }, 403);
+        }
+      }
       if (String(path).startsWith("days/")) {
         const day = String(path).slice(5);
         const { data: cur } = await SB.from("docs").select("data").eq("path", path).maybeSingle();

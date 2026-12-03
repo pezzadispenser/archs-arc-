@@ -769,6 +769,9 @@ function renderToday(){
 
 const ANCHOR_US="2026-11-10"; // a Tuesday that starts a week with Pez or Grace
 function weekType(k){const back=(dow(k)-2+7)%7;const tue=addDays(k,-back);const w=Math.round(diffDays(ANCHOR_US,tue)/7);return ((w%2)+2)%2===0?"us":"dad";}
+function wakeWhere(k){return whereOf(addDays(k,-1));}
+const STAY_LOCK="18:00";
+function stayLocked(k){if(isOwner)return false;const tk=todayKey();if(k<tk)return true;if(k>tk)return false;return nowHM()>=STAY_LOCK;}
 function whereOf(k){const v=stay[k]||{};if(v.where==="pez"||v.where==="grace"||v.where==="dad")return v.where;return weekType(k)==="dad"?"dad":"";}
 const HOUSE={pez:"Pez's",grace:"Grace's",dad:"Dad & Luce's"};
 function renderWeek(){
@@ -782,7 +785,7 @@ function renderWeek(){
       '<button class="pez '+(w==="pez"?"on":"")+'" data-w="pez">Pez</button>'+
       '<button class="grace '+(w==="grace"?"on":"")+'" data-w="grace">Grace</button>'+
       '<button class="dad '+(w==="dad"?"on":"")+'" data-w="dad">Dad</button>'+
-      '<button class="told '+(v.told?"on":"")+'" data-t="1" aria-label="Told everyone">✓</button><div class="usual">'+usual+'</div></div>';
+      '<button class="told '+(v.told?"on":"")+'" data-t="1" aria-label="Told everyone">✓</button><div class="usual">'+usual+(stayLocked(k)?" · locked, ask Pez or Grace to change it":"")+'</div></div>';
   }
   $("stay").innerHTML=h;
   const mon=mondayOf(tk);let max=1;const sc=[];
@@ -1055,7 +1058,7 @@ let missOpen=false;
 function nowHM(){return new Date().toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});}
 const toMin=s=>{const a=s.split(":").map(Number);return a[0]*60+a[1];};
 function renderLeave(){
-  const el=$("leaveBar");if(!el)return;const k=todayKey(),d=dow(k),w=whereOf(k);
+  const el=$("leaveBar");if(!el)return;const k=todayKey(),d=dow(k),w=wakeWhere(k);
   if(selKey!==k||d<1||d>5||isHoliday(k)||examOn(k)||w==="dad"){el.innerHTML="";return;}
   const done=(days[k]&&days[k].done)||{},outId=["","mon","tue","wed","thu","fri"][d]+"-out";
   const now=toMin(nowHM()),up=toMin(UPT[d]),lv=toMin(LEAVE[d]);
@@ -1364,6 +1367,7 @@ function saveDay(k){persist("days/"+k,()=>({done:days[k].done,focus:days[k].focu
 $("stay").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   const k=b.closest(".stay").dataset.k,v=Object.assign({},stay[k]||{});
+  if(b.dataset.w&&stayLocked(k)){note(k<todayKey()?"That night's gone, it can't be changed.":"Tonight's house is locked after 6pm. Ask Pez or Grace to change it.",3000);return;}
   if(b.dataset.w)v.where=(whereOf(k)===b.dataset.w&&v.where?"":b.dataset.w);
   if(b.dataset.t)v.told=!v.told;
   stay=Object.assign({},stay);stay[k]=v;
