@@ -80,6 +80,7 @@ function remindersFor(k: string, where: string) {
   }
   if (d === 2) out.push({ id: "gym", at: "16:45", title: "Gym quest", body: "Gym session today? +25 XP." });
   if (d === 3 && where === "pez") out.push({ id: "bins", at: "19:00", title: "Bins", body: "Bins out tonight. Food waste, plus black or blue and green." });
+  if (where === "pez") out.push({ id: "chores", at: "20:00", title: "House jobs", body: "Anything left on your house jobs? Due by 9pm, or you lose the XP." });
   if (d === 0) out.push({ id: "week", at: "19:00", title: "Week ahead", body: "Pick your houses for the week and send My week." });
   const exT = EXAMS.find((x) => x.date === addDays(k, 1)), exD = EXAMS.find((x) => x.date === k);
   if (exT) out.push({ id: "exam-eve", at: "19:30", title: "Exam tomorrow", body: `${exT.title.split(":")[0]} at ${exT.start}. Be there by ${exT.arrive}. Pack your exam kit tonight.` });
@@ -269,7 +270,9 @@ Deno.serve(async (req) => {
         const old = (cur?.data || {}) as { done?: Record<string, boolean>; x?: Record<string, unknown>; focus?: number };
         const nw = data as { done?: Record<string, boolean>; x?: Record<string, unknown>; focus?: number };
         // only a parent can strike a tick or lift a strike
-        if (me.role !== "parent") { nw.x = old.x || {}; (nw as Record<string, unknown>).kudos = (old as Record<string, unknown>).kudos || []; }
+        const O = old as Record<string, unknown>, N = nw as Record<string, unknown>;
+        if (me.role !== "parent") { nw.x = old.x || {}; N.kudos = O.kudos || []; N.hour = O.hour || []; }
+        else if (!Array.isArray(N.hour)) N.hour = O.hour || [];
         const rows: { day: string; quest: string; action: string; by: string }[] = [];
         const od = old.done || {}, ndn = nw.done || {};
         for (const q of Object.keys(ndn)) if (ndn[q] && !od[q]) rows.push({ day, quest: q, action: "tick", by: me.id });
@@ -319,6 +322,24 @@ Deno.serve(async (req) => {
       }
       return json({ ok: true, sent: n });
     }
+    if (route === "proof" && req.method === "POST") {
+      if (me.role !== "archie") return json({ error: "Archie only" }, 403);
+      const { img, mins } = await req.json();
+      const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(img || ""));
+      if (!m || m[1].length > 4_000_000) return json({ error: "Photo missing or too big" }, 400);
+      const bytes = Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0));
+      const day = londonNow().date, path = `${day}/${Date.now()}.jpg`;
+      const up = await SB.storage.from("proof").upload(path, bytes, { contentType: "image/jpeg" });
+      if (up.error) return json({ error: up.error.message }, 500);
+      const { data: cur } = await SB.from("docs").select("data").eq("path", "days/" + day).maybeSingle();
+      const dd = (cur?.data || { done: {} }) as Record<string, unknown>;
+      const hour = Array.isArray(dd.hour) ? dd.hour as unknown[] : [];
+      hour.push({ at: new Date().toISOString(), photo: path, mins: Number(mins) || 60 });
+      dd.hour = hour;
+      await SB.from("docs").upsert({ path: "days/" + day, data: dd, updated_at: new Date().toISOString(), updated_by: me.id });
+      await SB.from("tick_log").insert({ day, quest: path, action: "proof", by: me.id });
+      return json({ ok: true, hour });
+    }
     if (route === "track" && req.method === "POST") {
       if (me.role !== "archie") return json({ ok: true });
       const { ev } = await req.json();
@@ -333,7 +354,13 @@ Deno.serve(async (req) => {
       const { data: ds } = await SB.from("docs").select("path, updated_at, updated_by").like("path", "days/%");
       const { data: mem } = await SB.from("members").select("id, name, role, last_seen");
       const { data: subs } = await SB.from("push_subs").select("member_id");
-      return json({ log, days: ds, members: mem, reminders: (subs || []).map((x) => x.member_id) });
+      const pr = (log || []).filter((r) => r.action === "proof").map((r) => r.quest);
+      let photos: Record<string, string> = {};
+      if (pr.length) {
+        const { data: su } = await SB.storage.from("proof").createSignedUrls(pr, 3600);
+        (su || []).forEach((x) => { if (x.path && x.signedUrl) photos[x.path] = x.signedUrl; });
+      }
+      return json({ log, days: ds, members: mem, reminders: (subs || []).map((x) => x.member_id), photos });
     }
     if (route === "testpush" && req.method === "POST") {
       const n = await pushTo(me.id, { title: "Arch's Arc", body: "Reminders are on. You're all set.", tag: "test" });

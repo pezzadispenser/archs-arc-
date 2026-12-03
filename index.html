@@ -234,6 +234,11 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
 .et span{flex:1}.et small{display:block;color:#4cd08a;font-size:11px}.et.on{border-left-color:#4cd08a}
 .et button{border:0;background:var(--violet);color:#fff;font:700 11px Inter;padding:7px 10px;border-radius:6px}.et.on button{background:#2a2740;color:var(--muted)}
 .kudo{border:1px solid rgba(76,208,138,.5);background:rgba(76,208,138,.1);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:13px}.kudo b{color:#4cd08a}
+.pbtn{border:0;background:var(--gold);color:#fff;font:700 13px Inter;padding:9px 12px;cursor:pointer}
+.focus button#fGo60{background:var(--violet)}
+.focus button.x{background:transparent;color:var(--muted);border:1px solid var(--line)}
+.proofs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.proofs div{font-size:11px;color:var(--muted)}.proofs img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;display:block;margin-bottom:4px}
+.proofs div.x img{opacity:.3}.proofs button{border:1px solid #ff3d6e;background:transparent;color:#ff3d6e;font:600 11px Inter;padding:4px 8px;border-radius:6px;margin-top:4px}
 .leave{position:sticky;top:0;z-index:5;border-radius:12px;padding:12px 14px;margin:0 0 12px;background:#1f2a44;border:1px solid #4a8fd4}
 .leave .lt{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.leave .lt b{font:700 30px Rajdhani,sans-serif;line-height:1}.leave .lt span{font-size:12px;color:#cfe2f7}
 .leave .lb{height:6px;background:rgba(255,255,255,.15);border-radius:3px;margin-top:8px;overflow:hidden}.leave .lb i{display:block;height:100%;background:#4a8fd4}
@@ -305,6 +310,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
     <div class="focus" id="focus"></div>
     <div class="upnext" id="upnext"></div>
     <div id="leaveBar"></div>
+    <div id="choreBar"></div>
     <div id="questJobs"></div>
     <div class="dayhead" id="dayHead"></div>
     <div class="ring" id="ring"></div>
@@ -398,6 +404,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
     <div class="card"><h3>Day by day</h3><p>Tap a day to see each quest, when it was ticked and by whom. If something didn't happen, tap "Didn't happen": the XP comes off and Archie gets told.</p><div id="insDays"></div></div>
     <div class="card"><h3>Quest by quest</h3><p>Last 4 weeks. How often each quest gets ticked when it's on the list.</p><div id="insQuests"></div></div>
     <div class="card"><h3>Tools and timer</h3><p>What he taps, from 2 Dec. The timer counts finished sessions from the start.</p><div id="insUse"></div></div>
+    <div class="card"><h3>60 minute sessions</h3><p>Photos he took at the end of each long timer. If it isn't proper work, tap "Not proper work" to take the 50 XP off.</p><div id="insProof"></div></div>
     <div class="card"><h3>Week by week</h3><div id="insWeeks"></div></div>
   </section>
   <section id="v-trophies">
@@ -527,7 +534,7 @@ const CHORE_IDS={"thu-binsin":1,"sun-room":1,"sun-cook":1};
 const isChore=(sec,t)=>sec==="House jobs"||CHORE_IDS[t.id]||/-wash$/.test(t.id);
 function daySecs(k){
   const w=typeof whereOf==="function"?whereOf(k):"",away=w==="grace"||w==="dad",done=(days[k]&&days[k].done)||{};
-  const secs=PLAN[dow(k)].secs.map(sec=>[sec[0],(sec[0]==="Before bed"?mergeBed(k,sec[1]):sec[1]).filter(t=>!(away&&isChore(sec[0],t)&&!done[t.id]))]);
+  const secs=PLAN[dow(k)].secs.map(sec=>{sec[1].forEach(t=>{if(isChore(sec[0],t))t.chore=1;});return [sec[0],(sec[0]==="Before bed"?mergeBed(k,sec[1]):sec[1]).filter(t=>!(away&&isChore(sec[0],t)&&!done[t.id]))];});
   examSecs(k).forEach(es=>{const i=secs.findIndex(s=>s[0]===es[0]);if(i>=0)secs[i]=[es[0],es[1].concat(secs[i][1])];else secs.unshift(es);});
   return secs.filter(sec=>sec[1].length);
 }
@@ -549,6 +556,9 @@ function examSecs(k){
   const nx=examOn(addDays(k,1));if(nx)out.push(["Before bed",[T(p+"-exbag-"+nx.id,"Exam bag ready for tomorrow's "+nx.subj+" exam. Phone, watch and earbuds don't go in the room",15,{key:1})]]);
   return out;
 }
+const CHORE_FROM="2026-12-03",CHORE_DUE="21:00";
+function choreDeadlinePassed(k){if(k<CHORE_FROM)return false;const tk=todayKey();if(k<tk)return true;if(k>tk)return false;
+  return new Date().toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit",hourCycle:"h23"})>=CHORE_DUE;}
 function dayTasks(k){const out=[];daySecs(k).forEach(s=>s[1].forEach(t=>out.push(t)));return out;}
 /* ---------- shortcuts and help on quests ---------- */
 const EVID_TIP="Counts as evidence: flashcards, mind maps, knowledge organisers, practice questions, video notes or a reflective diary. In your folder or on Teams.";
@@ -625,12 +635,14 @@ function score(k){
   const done={};Object.keys(done0).forEach(q=>{if(done0[q]&&!xs[q])done[q]=true;});
   let pts=0,n=0,on=false;
   const core=ts.filter(t=>!t.bonus);let bonus=0;
-  ts.forEach(t=>{if(done[t.id]){pts+=t.p;if(t.bonus)bonus++;else n++;if(t.ontime)on=true;}});
+  const late=(days[k]&&days[k].late)||{},missOn=choreDeadlinePassed(k);let missed=0,missedPts=0;
+  ts.forEach(t=>{if(done[t.id]){pts+=(t.chore&&late[t.id])?0:t.p;if(t.bonus)bonus++;else n++;if(t.ontime)on=true;}
+    else if(t.chore&&missOn){pts-=t.p;missed++;missedPts+=t.p;}});
   const perfect=n===core.length&&core.length>0;
   if(perfect)pts+=PERFECT_BONUS;
   const focus=(days[k]&&days[k].focus)||0;pts+=focus*20;
-  const rv=((days[k]&&days[k].rev)||[]).length,kd=((days[k]&&days[k].kudos)||[]).length;pts+=rv*15+kd*10;
-  return {pts:pts,n:n,total:core.length,perfect:perfect,onTime:on,focus:focus,bonus:bonus,rev:rv,kudos:kd};
+  const rv=((days[k]&&days[k].rev)||[]).length,kd=((days[k]&&days[k].kudos)||[]).length,hr=((days[k]&&days[k].hour)||[]).filter(h=>h.photo&&!h.x).length;pts+=rv*15+kd*10+hr*50;
+  return {pts:pts,n:n,total:core.length,perfect:perfect,onTime:on,focus:focus,bonus:bonus,rev:rv,kudos:kd,hour:hr,missed:missed,missedPts:missedPts};
 }
 function hwPoints(){let p=0;homework.forEach(h=>{(h.steps||[]).forEach(st=>{if(st.d)p+=15;});if(h.done){p+=30;if(h.doneOn&&h.doneOn<=h.due)p+=20;}});return p;}
 function totalPoints(){return Object.keys(days).reduce((a,k)=>a+score(k).pts,0)+hwPoints();}
@@ -748,7 +760,7 @@ function renderToday(){
     if(fold){out+='<div class="fsum">All done. Tap to see them.</div></div>';return;}
     sec[1].forEach(t=>{
       const sx=xs[t.id];
-      out+='<div class="task '+(done[t.id]?"done ":"")+(sx?"struck ":"")+(t.key?"key ":"")+(editable?"":"locked")+'" data-id="'+t.id+'"><div class="box"></div><div class="txt">'+esc(t.text)+(t.list?'<div class="chk">'+t.list.map(x=>'<span>'+esc(x)+'</span>').join("")+'</div>':'')+(sx?'<div class="sx">Taken back by '+esc(sx.by||"a parent")+': didn\'t happen</div>':chipsFor(t))+'</div><div class="p">'+(sx?"0":"+"+t.p)+'</div></div>';
+      out+='<div class="task '+(done[t.id]?"done ":"")+(sx?"struck ":"")+(t.key?"key ":"")+(editable?"":"locked")+'" data-id="'+t.id+'"><div class="box"></div><div class="txt">'+esc(t.text)+(t.list?'<div class="chk">'+t.list.map(x=>'<span>'+esc(x)+'</span>').join("")+'</div>':'')+(sx?'<div class="sx">Taken back by '+esc(sx.by||"a parent")+': didn\'t happen</div>':chipsFor(t))+(t.chore&&!done[t.id]&&choreDeadlinePassed(selKey)?'<div class="sx">Missed the 9pm deadline: -'+t.p+' XP. Tick it to clear the minus.</div>':'')+(t.chore&&done[t.id]&&((days[selKey]&&days[selKey].late)||{})[t.id]?'<div class="sx" style="color:#ffb020">Done after 9pm: no XP, no minus.</div>':'')+'</div><div class="p">'+(sx?"0":(t.chore&&done[t.id]&&((days[selKey]&&days[selKey].late)||{})[t.id])?"0":(t.chore&&!done[t.id]&&choreDeadlinePassed(selKey))?"-"+t.p:"+"+t.p)+'</div></div>';
     });
     out+="</div>";
   });
@@ -805,19 +817,27 @@ function renderTexts(){
 
 /* ---------- focus timer ---------- */
 const FOCUS_MS=25*60*1000;
-let focusEnd=0;try{focusEnd=+localStorage.getItem("archFocusEnd")||0;}catch(e){}
+let focusEnd=0,focusLen=25,proofDue=0;try{focusEnd=+localStorage.getItem("archFocusEnd")||0;focusLen=+localStorage.getItem("archFocusLen")||25;proofDue=+localStorage.getItem("archProofDue")||0;}catch(e){}
+function startFocus(mins){focusLen=mins;focusEnd=Date.now()+mins*60000;try{localStorage.setItem("archFocusEnd",focusEnd);localStorage.setItem("archFocusLen",mins);}catch(x){}track("Timer: started "+mins+" min");renderFocus();}
 function renderFocus(){
   const tk=todayKey(),n=score(tk).focus,el=$("focus");
   if(focusEnd&&Date.now()<focusEnd){
     const left=Math.ceil((focusEnd-Date.now())/1000),mm=Math.floor(left/60),ss=String(left%60).padStart(2,"0");
     el.className="focus run";
-    el.innerHTML='<div class="ft"><b>Training session</b>Phone face down. Just this one thing.</div><div class="clock">'+mm+':'+ss+'</div><button id="fStop">Stop</button>';
+    const hh=Math.floor(mm/60);
+    el.innerHTML='<div class="ft"><b>'+(focusLen===60?"Deep session":"Training session")+'</b>Phone face down. Just this one thing.'+(focusLen===60?" Photo of your work at the end.":"")+'</div><div class="clock">'+(hh?hh+":"+String(mm%60).padStart(2,"0"):mm)+':'+ss+'</div><button id="fStop">Stop</button>';
+  }else if(proofDue){
+    el.className="focus run";
+    el.innerHTML='<div class="ft"><b>60 minutes done</b>Take a photo of what you did to bank +50 XP.</div><label class="pbtn">Take photo<input type="file" accept="image/*" capture="environment" id="proofIn" hidden></label><button id="proofSkip" class="x">Skip</button>';
   }else{
     el.className="focus";
-    el.innerHTML='<div class="ft"><b>Training session</b>25 minutes on one thing. +20 XP.'+(n?' Done today: '+n+'.':'')+'</div><button id="fGo">Start</button>';
+    const h=score(tk).hour;
+    el.innerHTML='<div class="ft"><b>Training session</b>25 min +20 XP, or 60 min +50 XP with a photo of your work.'+(n||h?' Done today: '+(n?n+" short":"")+(n&&h?", ":"")+(h?h+" long":"")+'.':'')+'</div><button id="fGo">25</button><button id="fGo60">60</button>';
   }
 }
 function finishFocus(){
+  if(focusLen===60){focusEnd=0;proofDue=Date.now();try{localStorage.removeItem("archFocusEnd");localStorage.setItem("archProofDue",proofDue);}catch(e){}
+    track("Timer: finished 60 min");banner("60 MINUTES","Now a photo of your work for +50 XP.");renderFocus();return;}
   focusEnd=0;try{localStorage.removeItem("archFocusEnd");}catch(e){}
   const k=todayKey();const d=days[k]?Object.assign({},days[k]):{done:{}};
   d.done=Object.assign({},d.done);d.focus=(d.focus||0)+1;days[k]=d;
@@ -825,6 +845,16 @@ function finishFocus(){
   renderAll();saveDay(k);
 }
 setInterval(()=>{if(focusEnd){if(Date.now()>=focusEnd)finishFocus();else renderFocus();}},1000);
+function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const m=1280,r=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement("canvas");
+  c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",0.72));};img.onerror=rej;img.src=u;});}
+$("focus").addEventListener("change",async e=>{
+  if(e.target.id!=="proofIn"||!e.target.files||!e.target.files[0])return;
+  note("Uploading...",4000);
+  try{const img=await shrink(e.target.files[0]);const r=await api("proof",{method:"POST",body:{img:img,mins:60}});
+    const k=todayKey(),d=cloneDay(k);d.hour=r.hour||d.hour;days[k]=d;proofDue=0;try{localStorage.removeItem("archProofDue");}catch(x){}
+    confetti();banner("SESSION CLEAR","60 minutes with proof. +50 XP.");renderAll();}
+  catch(err){note("Upload didn't work. Try again.",3000);}
+});
 
 /* ---------- homework ---------- */
 function hwNext(){
@@ -1047,6 +1077,18 @@ function renderLeave(){
   el.innerHTML=h+'</div>';
 }
 setInterval(renderLeave,20000);
+function renderChores(){
+  const el=$("choreBar");if(!el)return;const k=todayKey();
+  if(selKey!==k||k<CHORE_FROM){el.innerHTML="";return;}
+  const done=(days[k]&&days[k].done)||{},left=dayTasks(k).filter(t=>t.chore&&!done[t.id]);
+  const now=toMin(nowHM()),due=toMin(CHORE_DUE);
+  if(!left.length||now<17*60){el.innerHTML="";return;}
+  const names=left.map(t=>t.text.split(/[,:(]/)[0]).join(", "),xp=left.reduce((a,t)=>a+t.p,0);
+  if(now>=due){el.innerHTML='<div class="leave red"><div class="lt"><b>-'+xp+' XP</b><span>House jobs missed the 9pm deadline</span></div><p class="small" style="margin:8px 0 0;color:#fff">'+esc(names)+'. Tick them when done to clear the minus.</p></div>';return;}
+  const m=due-now,cls=m<=60?"amber":"";
+  el.innerHTML='<div class="leave '+cls+'"><div class="lt"><b>'+(m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+" min")+'</b><span>to do house jobs (by 9pm)</span></div><div class="lb"><i style="width:'+Math.round(100*(now-17*60)/(due-17*60))+'%"></i></div><p class="small" style="margin:8px 0 0;color:#fff">'+esc(names)+'. Miss 9pm and you lose '+xp+' XP.</p></div>';
+}
+setInterval(renderChores,20000);
 $("leaveBar").addEventListener("click",e=>{
   if(e.target.closest("[data-miss]")){missOpen=!missOpen;if(missOpen)track("Missed the train: "+TRN[dow(todayKey())]);renderLeave();}
 });
@@ -1181,6 +1223,7 @@ function renderInsights(){
   const fl=[];last14.forEach(k=>insFlagsFor(k).forEach(f=>fl.push(f)));
   last14.slice(1).forEach(k=>{if(isCollegeDay(k)&&!isHoliday(k)&&score(k).n===0)fl.push({k:k,t:"Nothing ticked",d:"College day at "+(INSHOUSE[whereOf(k)]||"?")+", no quests ticked at all"});});
   (ins.log||[]).filter(r=>r.action==="use"&&r.by==="archie"&&/^Missed the train/.test(r.quest)&&r.day>=last14[13]).forEach(r=>fl.push({k:r.day,t:"Missed the train",d:r.quest.replace("Missed the train: ","The ")+" at "+hhmm(r.at)}));
+  last14.forEach(k=>{const sc=score(k);if(sc.missed)fl.push({k:k,t:"House jobs missed",d:sc.missed+" not done by 9pm, -"+sc.missedPts+" XP"});});
   fl.sort((a,b)=>a.k<b.k?1:-1);
   $("insFlags").innerHTML=fl.length?fl.slice(0,15).map(f=>'<div class="flag"><b>'+esc(f.t)+'</b> · '+SHORT[dow(f.k)]+' '+niceDate(f.k)+'<small>'+esc(f.d)+'</small></div>').join(""):'<p style="margin:0">Nothing odd in the last 2 weeks.</p>';
   // days
@@ -1228,8 +1271,12 @@ function renderInsights(){
   const ul=Object.keys(cnt).sort((a,b)=>cnt[b].n-cnt[a].n);
   uh+='<p class="small" style="margin:10px 0 4px"><b>Tools and shortcuts, last 2 weeks</b></p>'+(ul.length?ul.map(q=>'<div class="qrow"><span>'+esc(q)+'<br><small class="small">last used '+SHORT[dow(dayOfIso(cnt[q].last))]+' '+hhmm(cnt[q].last)+'</small></span><b>'+cnt[q].n+'x<br><small class="small">'+cnt[q].w+' this wk</small></b></div>').join(""):'<p class="small" style="margin:0">Nothing logged yet. It starts counting from today.</p>');
   $("insUse").innerHTML=uh;
+  let ph=[];for(let i=0;i<14;i++){const k=addDays(tk,-i);((days[k]&&days[k].hour)||[]).forEach((h,j)=>ph.push({k:k,j:j,h:h}));}
+  $("insProof").innerHTML=ph.length?'<div class="proofs">'+ph.map(o=>{const u=(ins.photos||{})[o.h.photo];return '<div class="'+(o.h.x?"x":"")+'">'+(u?'<a href="'+u+'" target="_blank" rel="noopener"><img src="'+u+'" alt=""></a>':'<p>(photo loading)</p>')+SHORT[dow(o.k)]+' '+niceDate(o.k)+' '+hhmm(o.h.at)+(o.h.x?' · XP taken off':'')+'<br><button data-hx="'+o.k+'|'+o.j+'">'+(o.h.x?"Put back":"Not proper work")+'</button></div>';}).join("")+'</div>':'<p class="small" style="margin:0">No 60 minute sessions yet.</p>';
 }
 $("v-insights").addEventListener("click",e=>{
+  const hx=e.target.closest("[data-hx]");
+  if(hx){const [k,j]=hx.dataset.hx.split("|"),d=cloneDay(k);if(d.hour[+j]){d.hour[+j].x=!d.hour[+j].x;days[k]=d;saveDay(k);if(d.hour[+j].x)api("nudge",{method:"POST",body:{kind:"strike",text:"Your 60 minute session photo"}}).catch(()=>{});renderAll();renderInsights();}return;}
   const b=e.target.closest("button");
   if(b&&(b.dataset.x||b.dataset.unx)){
     const k=b.dataset.xk,id=b.dataset.x||b.dataset.unx;
@@ -1240,7 +1287,7 @@ $("v-insights").addEventListener("click",e=>{
   }
   const r=e.target.closest(".drow");if(r){insOpen=insOpen===r.dataset.ik?null:r.dataset.ik;renderInsights();}
 });
-function renderAll(){renderExams();renderLeave();if(ins)renderInsights();renderJobs();renderQuestJobs();renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
+function renderAll(){renderExams();renderLeave();renderChores();if(ins)renderInsights();renderJobs();renderQuestJobs();renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
 
 /* ---------- saving ---------- */
 function note(t,ms){const n=$("note");n.textContent=t;n.style.display="block";clearTimeout(n._t);if(ms)n._t=setTimeout(()=>n.style.display="none",ms);}
@@ -1294,7 +1341,7 @@ $("secs").addEventListener("click",e=>{
     const act=chip.dataset.act;
     if(act==="tip"){const tp=chip.closest(".txt").querySelector(".tip");if(tp)tp.classList.toggle("show");}
     else if(act==="week"||act==="log")showTab(act);
-    else if(act==="timer"){if(!(focusEnd&&Date.now()<focusEnd)){focusEnd=Date.now()+FOCUS_MS;try{localStorage.setItem("archFocusEnd",focusEnd);}catch(x){}}renderFocus();window.scrollTo({top:$("focus").offsetTop-70,behavior:"smooth"});}
+    else if(act==="timer"){if(!(focusEnd&&Date.now()<focusEnd))startFocus(25);renderFocus();window.scrollTo({top:$("focus").offsetTop-70,behavior:"smooth"});}
     return;
   }
   const el=e.target.closest(".task");if(!el||!canTick(selKey))return;
@@ -1302,7 +1349,7 @@ $("secs").addEventListener("click",e=>{
   const beforeTP=totalPoints(),before=score(k);
   const d=cloneDay(k);
   if(d.x[id]){note("A parent took this one back. Talk to them if it did happen.",2600);return;}
-  if(d.done[id])delete d.done[id];else d.done[id]=true;
+  if(d.done[id]){delete d.done[id];delete d.late[id];}else{d.done[id]=true;const tt=dayTasks(k).find(x=>x.id===id);if(tt&&tt.chore&&choreDeadlinePassed(k))d.late[id]=true;}
   days[k]=d;
   const after=score(k);
   if(after.pts>before.pts)pop(e.clientX||innerWidth/2,e.clientY||innerHeight/2,"+"+(after.pts-before.pts)+" XP");
@@ -1312,8 +1359,8 @@ $("secs").addEventListener("click",e=>{
   renderAll();
   saveDay(k);
 });
-function cloneDay(k){const o=days[k]||{};return {done:Object.assign({},o.done||{}),focus:o.focus||0,x:Object.assign({},o.x||{}),rev:(o.rev||[]).slice(),kudos:(o.kudos||[]).slice()};}
-function saveDay(k){persist("days/"+k,()=>({done:days[k].done,focus:days[k].focus||0,x:days[k].x||{},rev:days[k].rev||[],kudos:days[k].kudos||[],pts:score(k).pts,perfect:score(k).perfect,onTime:score(k).onTime,updated:new Date().toISOString()}));}
+function cloneDay(k){const o=days[k]||{};return {done:Object.assign({},o.done||{}),focus:o.focus||0,x:Object.assign({},o.x||{}),rev:(o.rev||[]).slice(),kudos:(o.kudos||[]).slice(),late:Object.assign({},o.late||{}),hour:(o.hour||[]).map(h=>Object.assign({},h))};}
+function saveDay(k){persist("days/"+k,()=>({done:days[k].done,focus:days[k].focus||0,x:days[k].x||{},rev:days[k].rev||[],kudos:days[k].kudos||[],late:days[k].late||{},hour:days[k].hour||[],pts:score(k).pts,perfect:score(k).perfect,onTime:score(k).onTime,updated:new Date().toISOString()}));}
 $("stay").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   const k=b.closest(".stay").dataset.k,v=Object.assign({},stay[k]||{});
@@ -1355,7 +1402,9 @@ $("v-trophies").addEventListener("click",e=>{
 });
 
 $("focus").addEventListener("click",e=>{
-  if(e.target.id==="fGo"){focusEnd=Date.now()+FOCUS_MS;try{localStorage.setItem("archFocusEnd",focusEnd);}catch(x){}renderFocus();}
+  if(e.target.id==="fGo")startFocus(25);
+  else if(e.target.id==="fGo60")startFocus(60);
+  else if(e.target.id==="proofSkip"){if(confirm("Skip the photo? You won't get the 50 XP.")){proofDue=0;try{localStorage.removeItem("archProofDue");}catch(x){}track("Timer: skipped photo");renderFocus();}}
   else if(e.target.id==="fStop"){focusEnd=0;try{localStorage.removeItem("archFocusEnd");}catch(x){}renderFocus();}
 });
 $("hwForm").addEventListener("submit",e=>{
@@ -1421,7 +1470,7 @@ $("lnPin").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin();});
 
 function applyDocs(docs){
   const nd={};
-  Object.keys(docs).forEach(p=>{if(p.indexOf("days/")===0){const k=p.slice(5);nd[k]=dirty[p]?days[k]:{done:docs[p].done||{},focus:docs[p].focus||0,x:docs[p].x||{},rev:docs[p].rev||[],kudos:docs[p].kudos||[]};}});
+  Object.keys(docs).forEach(p=>{if(p.indexOf("days/")===0){const k=p.slice(5);nd[k]=dirty[p]?days[k]:{done:docs[p].done||{},focus:docs[p].focus||0,x:docs[p].x||{},rev:docs[p].rev||[],kudos:docs[p].kudos||[],late:docs[p].late||{},hour:docs[p].hour||[]};}});
   Object.keys(dirty).forEach(p=>{if(p.indexOf("days/")===0){const k=p.slice(5);if(days[k])nd[k]=days[k];}});
   days=nd;
   if(!dirty["plan/stay"])stay=(docs["plan/stay"]&&docs["plan/stay"].days)||{};
