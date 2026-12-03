@@ -234,6 +234,11 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
 .et span{flex:1}.et small{display:block;color:#4cd08a;font-size:11px}.et.on{border-left-color:#4cd08a}
 .et button{border:0;background:var(--violet);color:#fff;font:700 11px Inter;padding:7px 10px;border-radius:6px}.et.on button{background:#2a2740;color:var(--muted)}
 .kudo{border:1px solid rgba(76,208,138,.5);background:rgba(76,208,138,.1);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:13px}.kudo b{color:#4cd08a}
+.shop{display:flex;flex-wrap:wrap;gap:6px}.shop span{font:600 13px Inter;padding:8px 12px;border-radius:999px;border:1px solid var(--line);cursor:pointer;user-select:none}
+.shop span.on{background:var(--violet);border-color:var(--violet);color:#fff}.shop span i{font-style:normal;margin-left:4px;opacity:.7}
+.shopadd{display:flex;gap:6px;margin-top:8px}.shopadd input{flex:1;padding:9px;border:1px solid var(--line);background:#0f0e17;color:inherit;font:13px Inter;border-radius:8px}
+.shopadd button{border:0;background:var(--violet);color:#fff;font:700 13px Inter;padding:9px 14px;border-radius:8px}
+.shopmsg{margin:12px 0 8px;padding:10px 12px;background:#0f0e17;border:1px solid var(--line);border-radius:10px;font-size:13px;line-height:1.45}
 .pbtn{border:0;background:var(--gold);color:#fff;font:700 13px Inter;padding:9px 12px;cursor:pointer}
 .focus button#fGo60{background:var(--violet)}
 .focus button.x{background:transparent;color:var(--muted);border:1px solid var(--line)}
@@ -388,6 +393,15 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
       <div class="daytabs" id="busPick"></div>
       <div id="busBody"></div>
       <p class="small" style="margin:8px 0 0">From the A2B timetable of 1 Sept 2025. Check before you rely on it: A2B 0800 001 6255.</p>
+    </div>
+    <div class="card" id="shopCard">
+      <h3>Shopping list</h3>
+      <p>Tap what you need, add anything else, pick who to ask, then send.</p>
+      <div class="shop" id="shopItems"></div>
+      <div class="shopadd"><input id="shopNew" maxlength="40" placeholder="Something else, e.g. toothpaste"><button id="shopAdd">Add</button></div>
+      <p class="small" style="margin:10px 0 4px">Ask:</p>
+      <div class="shop" id="shopWho"></div>
+      <div id="shopSend"></div>
     </div>
     <div class="card">
       <h3>Text my move</h3>
@@ -1101,6 +1115,39 @@ $("kForm").addEventListener("click",e=>{
   const k=todayKey(),d=cloneDay(k);d.kudos.push({by:(me&&me.name)||"a parent",msg:msg.slice(0,80),at:new Date().toISOString()});days[k]=d;saveDay(k);
   api("nudge",{method:"POST",body:{kind:"kudos",text:msg.slice(0,80)}}).catch(()=>{});$("kMsg").value="";note("Kudos sent. +10 XP for him.",2000);renderAll();
 });
+/* ---------- shopping list ---------- */
+const SHOP_BASE=["Milk","Cereal","Deodorant","Shower gel","Shampoo"];
+let shopSel={},shopWho=null,shopCustom=[];try{shopCustom=JSON.parse(localStorage.getItem("archShopCustom")||"[]");}catch(e){}
+function shopDefault(){const w=whereOf(todayKey());return w==="grace"?"Grace":w==="dad"?"Dad":"Pez";}
+function renderShop(){
+  if(!$("shopItems"))return;
+  const all=SHOP_BASE.concat(shopCustom);
+  $("shopItems").innerHTML=all.map(x=>'<span class="'+(shopSel[x]?"on":"")+'" data-shop="'+esc(x)+'">'+(shopSel[x]?"✓ ":"")+esc(x)+(shopCustom.includes(x)?' <i data-shopdel="'+esc(x)+'">×</i>':'')+'</span>').join("");
+  const who=shopWho||shopDefault();
+  $("shopWho").innerHTML=["Pez","Grace","Dad","Luce"].map(n=>'<span class="'+(n===who?"on":"")+'" data-shopwho="'+n+'">'+n+'</span>').join("");
+  const items=all.filter(x=>shopSel[x]).map(x=>x.toLowerCase());
+  if(!items.length){$("shopSend").innerHTML='<p class="small" style="margin:10px 0 0">Pick at least one thing.</p>';return;}
+  const list=items.length===1?items[0]:items.slice(0,-1).join(", ")+" and "+items[items.length-1];
+  const msg="Hi "+who+", I'm running low on a few things. Could you get "+list+" when you're next at the shops, please? Thanks";
+  $("shopSend").innerHTML='<div class="shopmsg">'+esc(msg)+'</div><div class="acts">'+
+    '<a class="chip go" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(msg)+'" data-shopsent="WhatsApp">WhatsApp</a>'+
+    '<a class="chip" href="sms:&body='+encodeURIComponent(msg)+'" data-shopsent="Text">Text</a>'+
+    '<span class="chip" data-shopcopy="1">Copy</span><span class="chip" data-shopclear="1">Clear</span></div>';
+  $("shopSend").dataset.msg=msg;
+}
+$("shopCard").addEventListener("click",e=>{
+  const t=e.target;
+  const del=t.closest("[data-shopdel]");if(del){e.stopPropagation();const x=del.dataset.shopdel;shopCustom=shopCustom.filter(y=>y!==x);delete shopSel[x];try{localStorage.setItem("archShopCustom",JSON.stringify(shopCustom));}catch(z){}renderShop();return;}
+  const it=t.closest("[data-shop]");if(it){const x=it.dataset.shop;if(shopSel[x])delete shopSel[x];else shopSel[x]=1;renderShop();return;}
+  const w=t.closest("[data-shopwho]");if(w){shopWho=w.dataset.shopwho;renderShop();return;}
+  if(t.closest("#shopAdd")){const v=$("shopNew").value.trim();if(!v)return;const x=v.charAt(0).toUpperCase()+v.slice(1);
+    if(!SHOP_BASE.concat(shopCustom).includes(x)){shopCustom=shopCustom.concat([x]).slice(-12);try{localStorage.setItem("archShopCustom",JSON.stringify(shopCustom));}catch(z){}}
+    shopSel[x]=1;$("shopNew").value="";renderShop();return;}
+  const sent=t.closest("[data-shopsent]");if(sent){track("Shopping list: sent to "+(shopWho||shopDefault())+" ("+sent.dataset.shopsent+")");return;}
+  if(t.closest("[data-shopcopy]")){const m=$("shopSend").dataset.msg||"";(navigator.clipboard?navigator.clipboard.writeText(m):Promise.reject()).then(()=>note("Copied.",1500),()=>prompt("Copy this",m));track("Shopping list: copied");return;}
+  if(t.closest("[data-shopclear]")){shopSel={};renderShop();}
+});
+$("shopNew").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("shopAdd").click();}});
 /* ---------- exams ---------- */
 function renderExams(){
   const el=$("examList");if(!el)return;const tk=todayKey();
@@ -1290,7 +1337,7 @@ $("v-insights").addEventListener("click",e=>{
   }
   const r=e.target.closest(".drow");if(r){insOpen=insOpen===r.dataset.ik?null:r.dataset.ik;renderInsights();}
 });
-function renderAll(){renderExams();renderLeave();renderChores();if(ins)renderInsights();renderJobs();renderQuestJobs();renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
+function renderAll(){renderShop();renderExams();renderLeave();renderChores();if(ins)renderInsights();renderJobs();renderQuestJobs();renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
 
 /* ---------- saving ---------- */
 function note(t,ms){const n=$("note");n.textContent=t;n.style.display="block";clearTimeout(n._t);if(ms)n._t=setTimeout(()=>n.style.display="none",ms);}
