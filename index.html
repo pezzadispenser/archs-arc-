@@ -498,14 +498,14 @@ const WASH=(d)=>T(d+"-wash","Washing up after dinner",15);
 const PLAN={
  1:{intro:"Sport 9:00 (G5), Business 10:50 (G18), Psychology 12:25 (G118). Done 13:55. 6-a-side in Baldock at 8pm.",
   secs:[
-   ["Morning",[T("mon-up","Up by 7:18",10),T("mon-grab","Grab the bag from the launch pad",5),T("mon-out","Out of the door by 8:08 for the 8:18 (backup 8:09)",25,{ontime:1,key:1})]],
+   ["Morning",[T("mon-up","Up by 7:18",10),T("mon-bed","Make my bed",5),T("mon-grab","Grab the bag from the launch pad",5),T("mon-out","Out of the door by 8:08 for the 8:18 (backup 8:09)",25,{ontime:1,key:1})]],
    ["After college",AFTER("mon",[T("mon-study","30 minutes on whatever is due next",20,{key:1}),T("mon-6","6-a-side kit and lift sorted for 8pm",10)])],
    ["House jobs",[WASH("mon")]],
    ["Before bed",BED("mon",[T("mon-swap","Swapping tomorrow evening? Start the swap bag",10)])]
   ]},
  2:{intro:"Study period 10:50, Sport 13:05 (G5), PlusTime 14:40. Done 16:10. Usual swap day, pick-up in the evening.",
   secs:[
-   ["Morning",[T("tue-up","Up by 8:48",10),T("tue-swapbag","Swapping tonight? Swap bag packed before I leave",10),T("tue-out","Out of the door by 9:38 for the 9:48 (backup 9:18)",25,{ontime:1,key:1})]],
+   ["Morning",[T("tue-up","Up by 8:48",10),T("tue-bed","Make my bed",5),T("tue-swapbag","Swapping tonight? Swap bag packed before I leave",10),T("tue-out","Out of the door by 9:38 for the 9:48 (backup 9:18)",25,{ontime:1,key:1})]],
    ["At college",[T("tue-sis","Study period: start this week's Business evidence",25,{key:1})]],
    ["After college",AFTER("tue",[T("tue-study","30 minutes on whatever is due next",20,{key:1}),T("tue-pickup","Swapping? Swap bag by the door, then set up my launch pad at the other end",10)])],
    ["House jobs",[WASH("tue")]],
@@ -513,14 +513,14 @@ const PLAN={
   ]},
  3:{intro:"Psychology 10:50 (G118), Business 13:05 (G18), PlusTime 14:40. Done 16:10.",
   secs:[
-   ["Morning",[T("wed-up","Up by 8:48",10),T("wed-grab","Grab the bag from the launch pad",5),T("wed-out","Out of the door by 9:38 for the 9:48 (backup 9:18)",25,{ontime:1,key:1})]],
+   ["Morning",[T("wed-up","Up by 8:48",10),T("wed-bed","Make my bed",5),T("wed-grab","Grab the bag from the launch pad",5),T("wed-out","Out of the door by 9:38 for the 9:48 (backup 9:18)",25,{ontime:1,key:1})]],
    ["After college",AFTER("wed",[T("wed-study","30 minutes on whatever is due next",20,{key:1}),T("wed-match","Saturday match: check the kick-off time, where it is and who's doing the lifts",10)])],
    ["House jobs",[WASH("wed"),T("wed-bins","Bins out: food waste, plus black one week, blue and green the next",15)]],
    ["Before bed",BED("wed",[T("wed-kit","Football kit ready for Thursday training: boots, shin pads, red top",10)],{noFoot:1,alarm:"Alarm set earlier for Tutorial 9:45 (E2), phone on charge"})]
   ]},
  4:{intro:"Tutorial 9:45 (E2), Study period 10:50, Progression Planning 13:05, Psychology 14:40. Done 16:10. Football 7pm, Royston.",
   secs:[
-   ["Morning",[T("thu-up","Up by 7:48",10),T("thu-grab","Grab the bag from the launch pad",5),T("thu-out","Out of the door by 8:38 for the 8:48 (backup 8:18)",25,{ontime:1,key:1})]],
+   ["Morning",[T("thu-up","Up by 7:48",10),T("thu-bed","Make my bed",5),T("thu-grab","Grab the bag from the launch pad",5),T("thu-out","Out of the door by 8:38 for the 8:48 (backup 8:18)",25,{ontime:1,key:1})]],
    ["At college",[T("thu-sis","Study period: finish this week's Business evidence",25,{key:1})]],
    ["After college",[T("thu-pad","Bag straight to the launch pad",5),T("thu-binsin","Bins back in",10),T("thu-teams","Check Teams, new deadlines into my calendar",10),T("thu-stay","Next 7 days: where am I sleeping? Check the Week tab, send My week if anything changed",10)]],
    ["Football night",[WASH("thu"),T("thu-train","Football kit by the door, at training before 7",10)]],
@@ -528,7 +528,7 @@ const PLAN={
   ]},
  5:{intro:"Business 9:00 (G18), evidence checked. Sport 10:50 (G5), Study period 13:05. Done 14:35.",
   secs:[
-   ["Morning",[T("fri-up","Up by 7:18",10),T("fri-evid","Business evidence in the bag or on Teams",10),T("fri-out","Out of the door by 8:08 for the 8:18 (backup 8:09)",25,{ontime:1,key:1})]],
+   ["Morning",[T("fri-up","Up by 7:18",10),T("fri-bed","Make my bed",5),T("fri-evid","Business evidence in the bag or on Teams",10),T("fri-out","Out of the door by 8:08 for the 8:18 (backup 8:09)",25,{ontime:1,key:1})]],
    ["At college",[T("fri-sis","Study period: one thing on Sport or Psychology",15)]],
    ["After college",AFTER("fri",[T("fri-plan","Anything due Monday? Decide when I'll do it this weekend",10)])],
    ["House jobs",[T("fri-cook","Help cook dinner",20,{key:1}),WASH("fri")]],
@@ -536,13 +536,14 @@ const PLAN={
   ]},
  6:{intro:"No college. Every other weekend is at Dad's.",
   secs:[
+   ["Morning",[T("sat-bed","Make my bed",5)]],
    ["Day",[T("sat-teams","Check Teams once",5),T("sat-block","One 45 minute block on whatever is due next week",25,{key:1}),T("sat-stay","Next 7 days: where am I sleeping? Check the Week tab",10)]],
    ["House jobs",[T("sat-bath","Clean my bathroom: sink, loo, bath or shower, floor",25,{key:1}),WASH("sat")]],
    ["Before bed",[T("sat-work","Work clothes out for Between Buns",5),T("sat-lift","Lift or train to work sorted",5),FOOT("sat"),T("sat-alarm","Alarm set, phone on charge",5)]]
   ]},
  0:{intro:"Work at Between Buns, 11:00 to 4pm. Monday is an early start.",
   secs:[
-   ["Morning",[T("sun-work","Up and out in time for work",20,{key:1})]],
+   ["Morning",[T("sun-bed","Make my bed",5),T("sun-work","Up and out in time for work",20,{key:1})]],
    ["After work",[T("sun-room","Clean my room: washing in the basket, cups downstairs, floor clear, bed made",25,{key:1}),T("sun-cook","Help cook Sunday dinner",20),WASH("sun")]],
    ["Week ahead",[T("sun-cal","Look at the week: lessons, football, 6-a-side, which house",10),T("sun-teams","Check Teams: anything due this week?",10),T("sun-sis","Pick what goes in each study period",10),T("sun-hw","Put anything due this week in the Quest log, with its steps",10,{key:1}),T("sun-stay","Pick Pez's or Grace's for my week, then send My week to everyone",15)]],
    ["Before bed",BED("sun",[T("sun-6","6-a-side tomorrow, 8pm Baldock: kit and lift sorted",10)],{noFoot:1,alarm:"Alarm set early for Sport 9:00, phone on charge"})]
@@ -552,9 +553,16 @@ Object.keys(PLAN).forEach(d=>{const p=["sun","mon","tue","wed","thu","fri","sat"
 /* chores only count at Pez's. At Grace's or Dad's they drop off, unless he already ticked one */
 const CHORE_IDS={"thu-binsin":1,"sun-room":1,"sun-cook":1};
 const isChore=(sec,t)=>sec==="House jobs"||CHORE_IDS[t.id]||/-wash$/.test(t.id);
+/* make my bed follows the house he woke up in; the weekly room reset shows every day at Pez's until it's done, then drops off for the rest of the week (Mon to Sun) */
+const WEEKLY_FROM="2026-12-14",BED_FROM="2026-12-15";
+const ROOM_LIST=["Clothes off the floor","Clothes put away","Bin emptied","Bed made","Glasses and plates downstairs"];
+function roomDoneBefore(k){const m=mondayOf(k);for(let d=m;d<k;d=addDays(d,1)){const x=days[d];if(x&&x.done&&x.done["wk-room"]&&!(x.x&&x.x["wk-room"]))return d;}return "";}
+function roomQuest(){const r=T("wk-room","Weekly room reset",40,{key:1,chore:1});r.list=ROOM_LIST;return r;}
 function daySecs(k){
   const w=typeof whereOf==="function"?whereOf(k):"",away=w==="grace"||w==="dad",done=(days[k]&&days[k].done)||{};
-  const secs=PLAN[dow(k)].secs.map(sec=>{sec[1].forEach(t=>{if(isChore(sec[0],t))t.chore=1;});return [sec[0],(sec[0]==="Before bed"?mergeBed(k,sec[1]):sec[1]).filter(t=>!(away&&isChore(sec[0],t)&&!done[t.id]))];});
+  const ww=typeof wakeWhere==="function"?wakeWhere(k):"",wokeAway=ww==="grace"||ww==="dad",weekly=k>=WEEKLY_FROM;
+  const secs=PLAN[dow(k)].secs.map(sec=>{sec[1].forEach(t=>{if(isChore(sec[0],t))t.chore=1;});return [sec[0],(sec[0]==="Before bed"?mergeBed(k,sec[1]):sec[1]).filter(t=>!(away&&isChore(sec[0],t)&&!done[t.id])&&!(/-bed$/.test(t.id)&&(k<BED_FROM||(wokeAway&&!done[t.id])))&&!(weekly&&t.id==="sun-room"&&!done[t.id]))];});
+  if(weekly&&(done["wk-room"]||(!away&&!roomDoneBefore(k)))){const i=secs.findIndex(s=>s[0]==="Before bed");secs.splice(i<0?secs.length:i,0,["Room reset",[roomQuest()]]);}
   examSecs(k).forEach(es=>{const i=secs.findIndex(s=>s[0]===es[0]);if(i>=0)secs[i]=[es[0],es[1].concat(secs[i][1])];else secs.unshift(es);});
   return secs.filter(sec=>sec[1].length);
 }
@@ -718,7 +726,7 @@ function renderBoard(){
 }
 
 const LEAVE={1:"08:08",2:"09:38",3:"09:38",4:"08:38",5:"08:08",0:"11:00"};
-const SEC_DUE={"Exam day":"12:00","Morning":null,"Day":"19:00","At college":"16:10","After college":"19:00","After work":"19:00","Football night":"21:30","House jobs":"21:30","Week ahead":"21:30","Before bed":"24:00"};
+const SEC_DUE={"Exam day":"12:00","Morning":null,"Day":"19:00","At college":"16:10","After college":"19:00","After work":"19:00","Football night":"21:30","House jobs":"21:30","Room reset":"21:30","Week ahead":"21:30","Before bed":"24:00"};
 function nextUp(k){const done=(days[k]&&days[k].done)||{};const sec=daySecs(k).find(s=>s[0]!=="Bonus"&&s[1].some(t=>!done[t.id]));if(!sec)return "";const left=sec[1].filter(t=>!done[t.id]).length;return " Next up: "+sec[0].toLowerCase()+", "+left+" to do.";}
 function dueSoFar(k){
   const now=new Date().toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
