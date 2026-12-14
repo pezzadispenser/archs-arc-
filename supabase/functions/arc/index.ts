@@ -57,6 +57,23 @@ const HOLS: [string, string][] = [["2026-10-22", "2026-11-01"], ["2026-12-21", "
 const isHoliday = (k: string) => HOLS.some(([a, b]) => k >= a && k <= b);
 const hm = (s: string) => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };
 
+/* ---------- evening money nags, every 30 min 6pm to 9pm ---------- */
+const TIERS: [number, number][] = [[500, 5], [750, 10], [950, 15], [1150, 20]];
+const potFor = (xp: number) => TIERS.reduce((a, t) => (xp >= t[0] ? t[1] : a), 0);
+const mondayOf = (k: string) => { const d = dow(k); return addDays(k, d === 0 ? -6 : 1 - d); };
+function eveningNags(left: number, gap: number, next: number) {
+  const g = gap > 0 ? `${gap} XP to the next £${next}.` : "You're maxed out, keep the combo going.";
+  return [
+    { id: "eve1", at: "18:00", title: `£${left} on the table`, body: `£${left} is just sitting there this week. Your quests won't tick themselves. ${g}` },
+    { id: "eve2", at: "18:30", title: "Still there...", body: `£${left} still up for grabs. Nobody else is going to claim it. ${g}` },
+    { id: "eve3", at: "19:00", title: "Money check", body: `Money doesn't grow on trees. It grows on ticked quests. £${left} waiting for you.` },
+    { id: "eve4", at: "19:30", title: `£${left}. Still.`, body: `Half seven and £${left} is still on the table. Open the app, clear a few quests.` },
+    { id: "eve5", at: "20:00", title: "One hour to go", body: `Hour till 9. House jobs, bag, Teams. £${left} on the line. ${g}` },
+    { id: "eve6", at: "20:30", title: "30 minutes", body: `Half an hour left. Every tick gets you closer to that £${next || left}.` },
+    { id: "eve7", at: "21:00", title: "Last call", body: `Last call. Tick what you've done before bed. £${left} still unclaimed this week.` },
+  ];
+}
+
 const MORNING: Record<number, { up: string; leave: string; train: string }> = {
   1: { up: "07:18", leave: "08:08", train: "8:18" },
   2: { up: "08:48", leave: "09:38", train: "9:48" },
@@ -80,7 +97,6 @@ function remindersFor(k: string, where: string, wake: string) {
   }
   if (d === 2) out.push({ id: "gym", at: "16:45", title: "Gym quest", body: "Gym session today? +25 XP." });
   if (d === 3 && where === "pez") out.push({ id: "bins", at: "19:00", title: "Bins", body: "Bins out tonight. Food waste, plus black or blue and green." });
-  if (where === "pez") out.push({ id: "chores", at: "20:00", title: "House jobs", body: "Anything left on your house jobs? Due by 9pm, or you lose the XP." });
   if (d === 0) out.push({ id: "week", at: "19:00", title: "Week ahead", body: "Pick your houses for the week and send My week." });
   const exT = EXAMS.find((x) => x.date === addDays(k, 1)), exD = EXAMS.find((x) => x.date === k);
   if (exT) out.push({ id: "exam-eve", at: "19:30", title: "Exam tomorrow", body: `${exT.title.split(":")[0]} at ${exT.start}. Be there by ${exT.arrive}. Pack your exam kit tonight.` });
@@ -227,8 +243,18 @@ Deno.serve(async (req) => {
       const where = v.where === "pez" || v.where === "grace" || v.where === "dad" ? v.where : (weekType(date) === "dad" ? "dad" : "");
       const pd = addDays(date, -1), pv = (st?.data as { days?: Record<string, { where?: string }> })?.days?.[pd] || {};
       const wake = pv.where === "pez" || pv.where === "grace" || pv.where === "dad" ? pv.where : (weekType(pd) === "dad" ? "dad" : "");
+      const list = remindersFor(date, where, wake);
+      if (mins >= 17 * 60 + 55 && mins <= 21 * 60 + 9) {
+        const mon = mondayOf(date), paths: string[] = [];
+        for (let k = mon; k <= date; k = addDays(k, 1)) paths.push("days/" + k);
+        const { data: wk } = await SB.from("docs").select("path, data").in("path", paths);
+        let xp = 0, perfect = false;
+        (wk || []).forEach((r) => { const dd = r.data as { pts?: number; perfect?: boolean }; xp += Number(dd.pts) || 0; if (r.path === "days/" + date && dd.perfect) perfect = true; });
+        const got = potFor(xp), nt = TIERS.find((t) => xp < t[0]);
+        if (!perfect && got < 20) list.push(...eveningNags(20 - got, nt ? nt[0] - xp : 0, nt ? nt[1] : 0));
+      }
       let n = 0;
-      for (const r of remindersFor(date, where, wake)) {
+      for (const r of list) {
         const at = hm(r.at);
         if (mins < at || mins > at + 9) continue;
         const key = `${date}:${r.id}`;

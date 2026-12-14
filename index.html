@@ -576,7 +576,7 @@ function examSecs(k){
   const nx=examOn(addDays(k,1));if(nx)out.push(["Before bed",[T(p+"-exbag-"+nx.id,"Exam bag ready for tomorrow's "+nx.subj+" exam. Phone, watch and earbuds don't go in the room",15,{key:1})]]);
   return out;
 }
-const CHORE_FROM="2026-12-03",CHORE_DUE="21:00";
+const CHORE_FROM="2026-12-03",CHORE_DUE="21:00",CHORE_PENALTY=false; // penalties switched off 14 Dec, set true to bring them back
 function choreDeadlinePassed(k){if(k<CHORE_FROM)return false;const tk=todayKey();if(k<tk)return true;if(k>tk)return false;
   return new Date().toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit",hourCycle:"h23"})>=CHORE_DUE;}
 function dayTasks(k){const out=[];daySecs(k).forEach(s=>s[1].forEach(t=>out.push(t)));return out;}
@@ -655,7 +655,7 @@ function score(k){
   const done={};Object.keys(done0).forEach(q=>{if(done0[q]&&!xs[q])done[q]=true;});
   let pts=0,n=0,on=false;
   const core=ts.filter(t=>!t.bonus);let bonus=0;
-  const late=(days[k]&&days[k].late)||{},missOn=choreDeadlinePassed(k);let missed=0,missedPts=0;
+  const late=CHORE_PENALTY?((days[k]&&days[k].late)||{}):{},missOn=CHORE_PENALTY&&choreDeadlinePassed(k);let missed=0,missedPts=0;
   ts.forEach(t=>{if(done[t.id]){pts+=(t.chore&&late[t.id])?0:t.p;if(t.bonus)bonus++;else n++;if(t.ontime)on=true;}
     else if(t.chore&&missOn){pts-=t.p;missed++;missedPts+=t.p;}});
   const perfect=n===core.length&&core.length>0;
@@ -780,7 +780,7 @@ function renderToday(){
     if(fold){out+='<div class="fsum">All done. Tap to see them.</div></div>';return;}
     sec[1].forEach(t=>{
       const sx=xs[t.id];
-      out+='<div class="task '+(done[t.id]?"done ":"")+(sx?"struck ":"")+(t.key?"key ":"")+(editable?"":"locked")+'" data-id="'+t.id+'"><div class="box"></div><div class="txt">'+esc(t.text)+(t.list?'<div class="chk">'+t.list.map(x=>'<span>'+esc(x)+'</span>').join("")+'</div>':'')+(sx?'<div class="sx">Taken back by '+esc(sx.by||"a parent")+': didn\'t happen</div>':chipsFor(t))+(t.chore&&!done[t.id]&&choreDeadlinePassed(selKey)?'<div class="sx">Missed the 9pm deadline: -'+t.p+' XP. Tick it to clear the minus.</div>':'')+(t.chore&&done[t.id]&&((days[selKey]&&days[selKey].late)||{})[t.id]?'<div class="sx" style="color:#ffb020">Done after 9pm: no XP, no minus.</div>':'')+'</div><div class="p">'+(sx?"0":(t.chore&&done[t.id]&&((days[selKey]&&days[selKey].late)||{})[t.id])?"0":(t.chore&&!done[t.id]&&choreDeadlinePassed(selKey))?"-"+t.p:"+"+t.p)+'</div></div>';
+      out+='<div class="task '+(done[t.id]?"done ":"")+(sx?"struck ":"")+(t.key?"key ":"")+(editable?"":"locked")+'" data-id="'+t.id+'"><div class="box"></div><div class="txt">'+esc(t.text)+(t.list?'<div class="chk">'+t.list.map(x=>'<span>'+esc(x)+'</span>').join("")+'</div>':'')+(sx?'<div class="sx">Taken back by '+esc(sx.by||"a parent")+': didn\'t happen</div>':chipsFor(t))+(CHORE_PENALTY&&t.chore&&!done[t.id]&&choreDeadlinePassed(selKey)?'<div class="sx">Missed the 9pm deadline: -'+t.p+' XP. Tick it to clear the minus.</div>':'')+(CHORE_PENALTY&&t.chore&&done[t.id]&&((days[selKey]&&days[selKey].late)||{})[t.id]?'<div class="sx" style="color:#ffb020">Done after 9pm: no XP, no minus.</div>':'')+'</div><div class="p">'+(sx?"0":(CHORE_PENALTY&&t.chore&&done[t.id]&&((days[selKey]&&days[selKey].late)||{})[t.id])?"0":(CHORE_PENALTY&&t.chore&&!done[t.id]&&choreDeadlinePassed(selKey))?"-"+t.p:"+"+t.p)+'</div></div>';
     });
     out+="</div>";
   });
@@ -1124,9 +1124,10 @@ function renderChores(){
   const now=toMin(nowHM()),due=toMin(CHORE_DUE);
   if(!left.length||now<17*60){el.innerHTML="";return;}
   const names=left.map(t=>t.text.split(/[,:(]/)[0]).join(", "),xp=left.reduce((a,t)=>a+t.p,0);
+  if(now>=due&&!CHORE_PENALTY){el.innerHTML="";return;}
   if(now>=due){el.innerHTML='<div class="leave red"><div class="lt"><b>-'+xp+' XP</b><span>House jobs missed the 9pm deadline</span></div><p class="small" style="margin:8px 0 0;color:#fff">'+esc(names)+'. Tick them when done to clear the minus.</p></div>';return;}
   const m=due-now,cls=m<=60?"amber":"";
-  el.innerHTML='<div class="leave '+cls+'"><div class="lt"><b>'+(m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+" min")+'</b><span>to do house jobs (by 9pm)</span></div><div class="lb"><i style="width:'+Math.round(100*(now-17*60)/(due-17*60))+'%"></i></div><p class="small" style="margin:8px 0 0;color:#fff">'+esc(names)+'. Miss 9pm and you lose '+xp+' XP.</p></div>';
+  el.innerHTML='<div class="leave '+cls+'"><div class="lt"><b>'+(m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+" min")+'</b><span>to do house jobs (by 9pm)</span></div><div class="lb"><i style="width:'+Math.round(100*(now-17*60)/(due-17*60))+'%"></i></div><p class="small" style="margin:8px 0 0;color:#fff">'+esc(names)+(CHORE_PENALTY?'. Miss 9pm and you lose '+xp+' XP.':'. Get them done before 9pm.')+'</p></div>';
 }
 setInterval(renderChores,20000);
 $("leaveBar").addEventListener("click",e=>{
@@ -1422,7 +1423,7 @@ $("secs").addEventListener("click",e=>{
   const beforeTP=totalPoints(),before=score(k);
   const d=cloneDay(k);
   if(d.x[id]){note("A parent took this one back. Talk to them if it did happen.",2600);return;}
-  if(d.done[id]){delete d.done[id];delete d.late[id];}else{d.done[id]=true;const tt=dayTasks(k).find(x=>x.id===id);if(tt&&tt.chore&&choreDeadlinePassed(k))d.late[id]=true;}
+  if(d.done[id]){delete d.done[id];delete d.late[id];}else{d.done[id]=true;const tt=dayTasks(k).find(x=>x.id===id);if(CHORE_PENALTY&&tt&&tt.chore&&choreDeadlinePassed(k))d.late[id]=true;}
   days[k]=d;
   const after=score(k);
   if(after.pts>before.pts)pop(e.clientX||innerWidth/2,e.clientY||innerHeight/2,"+"+(after.pts-before.pts)+" XP");
