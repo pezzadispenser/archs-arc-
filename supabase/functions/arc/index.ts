@@ -342,13 +342,19 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
     if (route === "nudge" && req.method === "POST") {
-      const { kind, text, pay } = await req.json();
+      const { kind, text, pay, st } = await req.json();
       const t = String(text || "").slice(0, 90), money = Number(pay) > 0 ? " (£" + Number(pay) + ")" : "";
       let n = 0;
       if (kind === "job-new" && me.role === "parent") n = await pushTo("archie", { title: "New job on the board", body: t + money, tag: "job" });
       if (kind === "kudos" && me.role === "parent") {
         const { data: who } = await SB.from("members").select("name").eq("id", me.id).maybeSingle();
         n = await pushTo("archie", { title: "Kudos from " + (who?.name || "a parent"), body: t + " (+10 XP)", tag: "kudos" });
+      }
+      if (kind === "job-remind" && me.role === "parent") {
+        const tt = t.replace(/[.!\s]+$/, "");
+        n = await pushTo("archie", st === "taken"
+          ? { title: "Done that job yet?" + money, body: tt + ". If it's done, tap Done it so it goes on your pay.", tag: "jobremind" }
+          : { title: "Job going spare" + money, body: tt + ". Tap I'll do it to claim it.", tag: "jobremind" });
       }
       if (kind === "strike" && me.role === "parent") n = await pushTo("archie", { title: "Quest taken back", body: t + " didn't happen, so the XP is off. Talk to whoever took it back if that's wrong.", tag: "strike" });
       if (kind === "job-taken" && me.role !== "parent") {

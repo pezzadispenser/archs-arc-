@@ -1196,8 +1196,8 @@ function renderJobs(){
   $("jobList").innerHTML=list.length?list.map(j=>{
     const sub=j.st==="taken"?("Archie's doing this, since "+niceDate(j.takenOn||j.on)+(j.due?" · do by "+niceDate(j.due):"")):j.st==="open"?("Added by "+esc(j.by||"a parent")+(j.due?" · do by "+niceDate(j.due):"")):j.st==="done"?"Done "+niceDate(j.doneOn)+", waiting for a parent to check":"Approved by "+esc(j.okBy||"")+", on the pay for "+niceDate(mondayOf(j.doneOn));
     let btn="";
-    if(j.st==="open")btn=isP?'<button class="x" data-jdel="'+j.id+'">Remove</button>':'<button data-jtake="'+j.id+'">I\'ll do it</button>';
-    else if(j.st==="taken")btn=isP?'<button class="x" data-jdel="'+j.id+'">Remove</button>':'<button data-jdone="'+j.id+'">Done it</button><button class="x" data-jdrop="'+j.id+'">Drop it</button>';
+    if(j.st==="open")btn=isP?'<button data-jrem="'+j.id+'">Remind</button><button class="x" data-jdel="'+j.id+'">Remove</button>':'<button data-jtake="'+j.id+'">I\'ll do it</button>';
+    else if(j.st==="taken")btn=isP?'<button data-jrem="'+j.id+'">Remind</button><button class="x" data-jdel="'+j.id+'">Remove</button>':'<button data-jdone="'+j.id+'">Done it</button><button class="x" data-jdrop="'+j.id+'">Drop it</button>';
     else if(j.st==="done")btn=isP?'<button class="ok" data-jok="'+j.id+'">Approve</button><button class="x" data-jback="'+j.id+'">Not yet</button>':'<button class="x" data-jback="'+j.id+'">Undo</button>';
     else if(isP)btn='<button class="x" data-junok="'+j.id+'">Undo</button>';
     return '<div class="job '+(j.st==="done"?"wait":j.st==="ok"?"okd":"")+'"><div class="jt"><b>'+esc(j.t)+'</b><small>'+sub+'</small></div><div class="jp">'+gbp(+j.pay||0)+'</div>'+btn+'</div>';
@@ -1218,7 +1218,7 @@ function renderQuestJobs(){
   }).join("")+'</div>';
 }
 function saveJobs(){persist("jobs/board",()=>({items:jobs}));}
-function nudge(kind,j){api("nudge",{method:"POST",body:{kind:kind,text:j.t,pay:j.pay}}).catch(()=>{});}
+function nudge(kind,j){return api("nudge",{method:"POST",body:{kind:kind,text:j.t,pay:j.pay,st:j.st}}).catch(()=>{});}
 function jobClick(e){
   const b=e.target.closest("button");if(!b)return;
   const who=(me&&me.name)||"";
@@ -1228,6 +1228,8 @@ function jobClick(e){
     const j={id:Date.now().toString(36),t:t,pay:pay,due:$("jobD").value||"",st:"open",on:todayKey(),by:who};
     jobs=jobs.concat([j]);$("jobT").value="";$("jobP").value="";$("jobD").value="";renderAll();saveJobs();nudge("job-new",j);note("Job added. Archie gets a reminder.",2000);return;
   }
+  if(b.dataset.jrem){const r=jobs.find(x=>x.id===b.dataset.jrem);if(!r)return;b.disabled=true;
+    nudge("job-remind",r).then(res=>{note(res&&res.sent?"Reminder sent to Archie.":"Couldn't reach his phone. Check he has reminders on.",2500);setTimeout(()=>{b.disabled=false;},20000);});return;}
   const id=b.dataset.jdone||b.dataset.jok||b.dataset.jback||b.dataset.jdel||b.dataset.junok||b.dataset.jtake||b.dataset.jdrop;if(!id)return;
   const j=jobs.find(x=>x.id===id);if(!j)return;
   jobs=jobs.map(x=>Object.assign({},x));const k=jobs.find(x=>x.id===id);
