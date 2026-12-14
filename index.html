@@ -181,6 +181,10 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
 .idea button.x{background:transparent;color:var(--red);font-size:16px;padding:4px 8px}
 .pot{margin-top:10px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:rgba(21,20,31,.85);border:1px solid var(--line);padding:8px 10px}
 .pot b{font:700 22px Rajdhani,sans-serif;color:var(--green)}
+.missed{margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:rgba(255,61,110,.1);border:1px solid rgba(255,61,110,.45);padding:8px 10px;font-size:12px;color:#ffc2d1}
+.missed:empty{display:none}.missed b{font:700 22px Rajdhani,sans-serif;color:#ff3d6e;white-space:nowrap}.missed span em{display:block;font-style:normal;color:var(--muted);font-size:11px;margin-top:2px}
+.lost{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}.lost span{flex:1}.lost small{display:block;color:var(--muted);font-size:11px}
+.lost .lb2{width:80px;height:8px;background:rgba(255,61,110,.35);border-radius:4px;overflow:hidden}.lost .lb2 i{display:block;height:100%;background:var(--green)}.lost b{width:52px;text-align:right;color:#ff3d6e}
 .tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
 .tiers div{text-align:center;border:1px solid var(--line);padding:8px 2px;font-size:11px;color:var(--muted)}
 .tiers div b{display:block;font:700 20px Rajdhani,sans-serif;color:var(--muted)}
@@ -300,6 +304,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
       <div class="bar"><i id="lvlBar"></i></div>
     </div>
     <div class="pot" id="potBar" style="cursor:pointer"><span id="potTxt">This week's pot</span><b id="potAmt">£0</b></div>
+    <div class="missed" id="missBar" style="cursor:pointer"></div>
   </header>
   <nav class="tabs">
     <button data-v="today" class="on">Quests</button>
@@ -424,6 +429,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
   <section id="v-trophies">
     <div class="card" id="jobCard"><h3>Jobs board</h3><p id="jobIntro"></p><div id="jobList"></div><div id="jobAdd"></div></div>
     <div class="card" id="payCard"><h3>Pay day</h3><p id="payIntro"></p><div id="payList"></div></div>
+    <div class="card" id="lostCard"><h3>Money left on the table</h3><p>Every week can pay up to £20. Green is what you earned, red is what you missed.</p><div id="lostList"></div></div>
     <div class="card"><h3>Achievements</h3><p>Earned by keeping it going, not by one big day.</p><div class="badges" id="badges"></div></div>
     <div class="card"><h3>Weekly pot</h3><p>Up to £20 a week, earned by XP from Monday to Sunday. It resets every Monday. Cash, or put it towards something bigger.</p><div class="tiers" id="tiers"></div><p id="potLast" style="margin:0"></p></div>
     <div class="card"><h3>Bonus perks</h3><p id="rewardIntro">Free extras parents set, unlocked by total XP. Things like choosing the film or a lie-in pass.</p><div id="rewards"></div><div id="rewardEdit"></div></div>
@@ -929,6 +935,23 @@ function potFor(xp){let a=0;TIERS.forEach(t=>{if(xp>=t[0])a=t[1];});return a;}
 function jobsFor(mon){const end=addDays(mon,6);return jobs.filter(j=>j.st==="ok"&&j.doneOn>=mon&&j.doneOn<=end).reduce((a,j)=>a+(+j.pay||0),0);}
 function weekMoney(mon){const xp=weekXP(mon),pot=potFor(xp),jb=jobsFor(mon);return {xp:xp,pot:pot,jobs:jb,amt:pot+jb};}
 const gbp=n=>"£"+(Math.round(n*100)%100?n.toFixed(2):String(Math.round(n)));
+const MAX_POT=TIERS[TIERS.length-1][1];
+function missedInfo(){
+  const ks=Object.keys(days).sort(),tk=todayKey(),cur=mondayOf(tk);
+  const rows=[];let total=0;
+  if(ks.length){for(let m=mondayOf(ks[0]);m<cur;m=addDays(m,7)){const xp=weekXP(m),got=potFor(xp),miss=MAX_POT-got;total+=miss;rows.push({m:m,xp:xp,got:got,miss:miss});}}
+  const cx=weekXP(cur),cgot=potFor(cx),nx=TIERS.find(t=>cx<t[0]);
+  return {rows:rows,total:total,since:ks.length?mondayOf(ks[0]):cur,cur:{xp:cx,got:cgot,left:MAX_POT-cgot,next:nx}};
+}
+function renderMissed(){
+  const el=$("missBar");if(!el)return;const mi=missedInfo();
+  if(!mi.rows.length){el.innerHTML="";return;}
+  el.innerHTML='<span>Missed out on since '+niceDate(mi.since)+'<em>This week: '+gbp(mi.cur.got)+' banked, '+gbp(mi.cur.left)+' still to win</em></span><b>'+gbp(mi.total)+'</b>';
+  if($("lostList"))$("lostList").innerHTML=mi.rows.slice().reverse().map(r=>{const nx=TIERS.find(t=>r.xp<t[0]);
+    return '<div class="lost"><span>'+weekLabel(r.m)+'<small>'+r.xp+' XP · earned '+gbp(r.got)+(r.miss?' · '+(TIERS[TIERS.length-1][0]-r.xp)+' XP short of £'+MAX_POT:' · full £'+MAX_POT+'!')+'</small></span><div class="lb2"><i style="width:'+Math.round(100*r.got/MAX_POT)+'%"></i></div><b>'+(r.miss?'-'+gbp(r.miss):'✓')+'</b></div>';}).join("")+
+    '<p class="small" style="margin:10px 0 0"><b>Total missed: '+gbp(mi.total)+'</b> over '+mi.rows.length+' week'+(mi.rows.length>1?'s':'')+'. This week you can still win '+gbp(mi.cur.left)+'.</p>';
+}
+$("missBar").addEventListener("click",()=>{showTab("trophies");const c=$("lostCard");if(c)window.scrollTo({top:c.getBoundingClientRect().top+window.scrollY-70,behavior:"smooth"});});
 function renderPot(){
   const mon=mondayOf(todayKey()),wm=weekMoney(mon),xp=wm.xp,nx=TIERS.find(t=>xp<t[0]),open=jobs.filter(j=>j.st==="open"||j.st==="taken").length,chk=jobs.filter(j=>j.st==="done").length;
   $("potAmt").textContent=gbp(wm.amt);
@@ -1337,7 +1360,7 @@ $("v-insights").addEventListener("click",e=>{
   }
   const r=e.target.closest(".drow");if(r){insOpen=insOpen===r.dataset.ik?null:r.dataset.ik;renderInsights();}
 });
-function renderAll(){renderShop();renderExams();renderLeave();renderChores();if(ins)renderInsights();renderJobs();renderQuestJobs();renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
+function renderAll(){renderShop();renderMissed();renderExams();renderLeave();renderChores();if(ins)renderInsights();renderJobs();renderQuestJobs();renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
 
 /* ---------- saving ---------- */
 function note(t,ms){const n=$("note");n.textContent=t;n.style.display="block";clearTimeout(n._t);if(ms)n._t=setTimeout(()=>n.style.display="none",ms);}
