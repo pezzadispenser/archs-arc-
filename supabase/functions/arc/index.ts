@@ -74,6 +74,30 @@ function eveningNags(left: number, gap: number, next: number) {
   ];
 }
 
+/* ---------- morning check-ins, every 30 min 7am to 9:30am ---------- */
+// mirrors the Morning quests in the app (ids must match index.html PLAN)
+const MORNING_Q: Record<number, [string, string][]> = {
+  1: [["mon-up", "Up"], ["mon-bed", "Bed made"], ["mon-grab", "Bag grabbed"], ["mon-out", "Out the door by 8:08"]],
+  2: [["tue-up", "Up"], ["tue-bed", "Bed made"], ["tue-swapbag", "Swap bag packed"], ["tue-out", "Out the door by 9:38"]],
+  3: [["wed-up", "Up"], ["wed-bed", "Bed made"], ["wed-grab", "Bag grabbed"], ["wed-out", "Out the door by 9:38"]],
+  4: [["thu-up", "Up"], ["thu-bed", "Bed made"], ["thu-grab", "Bag grabbed"], ["thu-out", "Out the door by 8:38"]],
+  5: [["fri-up", "Up"], ["fri-bed", "Bed made"], ["fri-evid", "Business evidence in"], ["fri-out", "Out the door by 8:08"]],
+  6: [["sat-bed", "Bed made"]],
+  0: [["sun-bed", "Bed made"]],
+};
+const MORN_SLOTS = ["07:00", "07:30", "08:00", "08:30", "09:00", "09:30"];
+const MORN_TITLES = ["Morning. Money's waiting", "Quick check", "Still on the table", "Tick tock", "Don't leave it", "Last morning call"];
+function morningNags(k: string, wake: string, done: Record<string, boolean>, gapLine: string) {
+  const d = dow(k), college = d >= 1 && d <= 5 && !isHoliday(k);
+  const up = college ? hm(MORNING[d].up) : 9 * 60; // no nagging before he's due up; weekends and holidays from 9am
+  let qs = (MORNING_Q[d] || []).filter(([id]) => college || /-bed$/.test(id));
+  if (wake === "grace") qs = qs.filter(([id]) => !/-bed$/.test(id)); // bed only counts at Pez's
+  const left = qs.filter(([id]) => !done[id]), got = qs.filter(([id]) => done[id]);
+  if (!qs.length || !left.length) return [];
+  const body = (got.length ? "Done: " + got.map((q) => q[1]).join(", ") + ". " : "Nothing ticked yet. ") + "Still to do: " + left.map((q) => q[1]).join(", ") + ". " + gapLine;
+  return MORN_SLOTS.map((at, i) => ({ id: "morn" + i, at, title: MORN_TITLES[i], body })).filter((r) => hm(r.at) >= up - 20);
+}
+
 const MORNING: Record<number, { up: string; leave: string; train: string }> = {
   1: { up: "07:18", leave: "08:08", train: "8:18" },
   2: { up: "08:48", leave: "09:38", train: "9:48" },
@@ -244,6 +268,22 @@ Deno.serve(async (req) => {
       const pd = addDays(date, -1), pv = (st?.data as { days?: Record<string, { where?: string }> })?.days?.[pd] || {};
       const wake = pv.where === "pez" || pv.where === "grace" || pv.where === "dad" ? pv.where : (weekType(pd) === "dad" ? "dad" : "");
       const list = remindersFor(date, where, wake);
+      const weekGap = async () => {
+        const mon = mondayOf(date), paths: string[] = [];
+        for (let k = mon; k <= date; k = addDays(k, 1)) paths.push("days/" + k);
+        const { data: wk } = await SB.from("docs").select("path, data").in("path", paths);
+        let xp = 0;
+        const today = ((wk || []).find((r) => r.path === "days/" + date)?.data || {}) as { done?: Record<string, boolean>; x?: Record<string, unknown> };
+        (wk || []).forEach((r) => { xp += Number((r.data as { pts?: number }).pts) || 0; });
+        const got = potFor(xp), nt = TIERS.find((t) => xp < t[0]);
+        const done: Record<string, boolean> = {};
+        Object.keys(today.done || {}).forEach((q) => { if (today.done![q] && !(today.x || {})[q]) done[q] = true; });
+        return { done, line: nt ? `${nt[0] - xp} XP to ${got ? "your next £5 (£" + nt[1] + ")" : "your first £5"}.` : "You're on the full £20, keep it there." };
+      };
+      if (mins >= 6 * 60 + 55 && mins <= 9 * 60 + 39 && wake !== "dad") {
+        const g = await weekGap();
+        list.push(...morningNags(date, wake, g.done, g.line));
+      }
       if (mins >= 17 * 60 + 55 && mins <= 21 * 60 + 9) {
         const mon = mondayOf(date), paths: string[] = [];
         for (let k = mon; k <= date; k = addDays(k, 1)) paths.push("days/" + k);
