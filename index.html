@@ -287,6 +287,23 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
 .pay button{border:0;background:var(--gold);color:#fff;font:700 12px Inter;padding:8px 10px}
 .pay button.undo{background:transparent;color:var(--muted);text-decoration:underline;padding:4px}
 .owedsum{font:700 28px Rajdhani,sans-serif;color:var(--gold)}
+
+/* revision quiz */
+.qz .qhead{font-size:13px;color:var(--muted);margin:0 0 10px}
+.qz .qex{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:#0f0e17;border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.qz .qex div{flex:1;min-width:0}.qz .qex b{display:block;font-size:14px}.qz .qex small{color:var(--muted);font-size:12px}
+.qz button.go{border:0;background:var(--violet);color:#fff;font:700 14px Rajdhani,Inter;letter-spacing:1.5px;text-transform:uppercase;padding:10px 16px;border-radius:9px}
+.qz .qtop{display:flex;justify-content:space-between;font:700 13px Rajdhani,Inter;letter-spacing:1px;text-transform:uppercase;color:var(--violet);margin-bottom:6px}
+.qz .qbar{height:6px;background:#2a2740;border-radius:4px;overflow:hidden;margin-bottom:12px}.qz .qbar i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--gold))}
+.qz .qq{color:var(--text);font-size:17px;font-weight:600;line-height:1.35;margin:0 0 12px}
+.qz .qo{display:block;width:100%;text-align:left;border:1px solid var(--line);background:#0f0e17;color:var(--text);font:500 15px Inter;padding:12px 14px;border-radius:10px;margin-bottom:8px}
+.qz .qo.right{border-color:var(--green);background:rgba(124,245,200,.12)}.qz .qo.wrong{border-color:var(--red);background:rgba(255,90,90,.12)}
+.qz .qwhy{font-size:14px;color:var(--muted);margin:6px 0 12px}.qz .qwhy b{color:var(--text)}
+.qz .qrow{display:flex;gap:8px}.qz .qrow button{flex:1}
+.qz button.ghost{border:1px solid var(--line);background:transparent;color:var(--muted);font:600 13px Inter;padding:10px;border-radius:9px}
+.qz .qscore{text-align:center;margin:4px 0 12px}.qz .qscore b{display:block;font:700 44px Rajdhani,Inter;color:var(--gold)}
+.qz .qmiss{font-size:13px;border-left:3px solid var(--red);padding:4px 10px;margin-bottom:8px;color:var(--muted)}.qz .qmiss b{color:var(--text);display:block}
+.iq .row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:7px 0;font-size:14px}.iq .row small{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -328,6 +345,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
     <div id="secs"></div>
   </section>
   <section id="v-log">
+    <div class="card qz" id="quizCard"><h3>Revision quiz</h3><div id="quizBox"></div></div>
     <div class="card" id="examCard"><h3>January exams</h3><p>Tick a topic each time you revise it (+15 XP). One 25 minute timer per topic works well. Green bars mean you've covered it at least once.</p><div id="examList"></div></div>
     <div class="card">
       <h3>Quest log</h3>
@@ -419,6 +437,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:34}
       <div class="kform" id="kForm"><span data-kq="Great start to the day">Great start to the day</span><span data-kq="Thanks for helping out">Thanks for helping out</span><span data-kq="Nice work on the revision">Nice work on the revision</span><span data-kq="Proud of you this week">Proud of you this week</span>
       <input id="kMsg" maxlength="80" placeholder="Or write your own"><button id="kGo">Send kudos</button></div></div>
     <div class="card"><h3>At a glance</h3><div id="insGlance"><p class="small">Loading...</p></div></div>
+    <div class="card iq"><h3>Revision quiz</h3><p>How he's doing on the quiz for each exam. Weak topics are the ones he gets wrong most.</p><div id="insQuiz"><p class="small">Loading...</p></div></div>
     <div class="card"><h3>Worth a look</h3><p>Ticks that don't add up. Ticks are timed by the server from 2 Dec, so they can't be faked.</p><div id="insFlags"></div></div>
     <div class="card"><h3>Day by day</h3><p>Tap a day to see each quest, when it was ticked and by whom. If something didn't happen, tap "Didn't happen": the XP comes off and Archie gets told.</p><div id="insDays"></div></div>
     <div class="card"><h3>Quest by quest</h3><p>Last 4 weeks. How often each quest gets ticked when it's on the list.</p><div id="insQuests"></div></div>
@@ -473,7 +492,7 @@ const EXAMS=[
  {id:"sp3",date:"2027-01-11",start:"13:45",arrive:"13:15",subj:"Sport",name:"Sport Unit 3: Sports Organisation and Development",note:"",
   topics:[["LO1","How sport in the UK is organised"],["LO2","Sports development (the pyramid, who does what)"],["LO3","Measuring the impact of sports development"],["LO4","Sports development in practice"],["PP","A full past paper, timed"]]},
  {id:"ps3",date:"2027-01-14",start:"13:45",arrive:"13:15",subj:"Psychology",name:"Psychology Unit 3: Health Psychology",note:"Worth a third of his Psychology grade. Past papers are on the psychology Teams.",
-  topics:[["A1","Definitions of health, addiction and stress"],["A2","Approaches to health, wellbeing and illness"],["A3","Behaviour change models (health belief, planned behaviour, stages of change)"],["B1","Stress: causes and theories"],["B2","Physical addiction (smoking, alcohol)"],["B3","Behavioural addiction (gambling and others)"],["C1","Promoting health and behaviour change"],["C2","Treating and managing addiction and stress"],["C3","Keeping a behaviour change going"],["PP","A full past paper, timed"]]}
+  topics:[["A1","Definitions of health, addiction and stress"],["A2","Approaches to health, wellbeing and illness"],["A3","Theories: health belief, locus of control, planned behaviour, self-efficacy"],["B1","Stress: causes and theories"],["B2","Physical addiction (smoking, alcohol)"],["B3","Behavioural addiction (gambling and others)"],["C1","Promoting health and behaviour change"],["C2","Treating and managing addiction and stress"],["C3","Keeping a behaviour change going"],["PP","A full past paper, timed"]]}
 ];
 const EXAM="2027-01-08";
 function examOn(k){return EXAMS.find(e=>e.date===k);}
@@ -669,8 +688,8 @@ function score(k){
   const perfect=n===core.length&&core.length>0;
   if(perfect)pts+=PERFECT_BONUS;
   const focus=(days[k]&&days[k].focus)||0;pts+=focus*20;
-  const rv=((days[k]&&days[k].rev)||[]).length,kd=((days[k]&&days[k].kudos)||[]).length,hr=((days[k]&&days[k].hour)||[]).filter(h=>h.photo&&!h.x).length;pts+=rv*15+kd*10+hr*50;
-  return {pts:pts,n:n,total:core.length,perfect:perfect,onTime:on,focus:focus,bonus:bonus,rev:rv,kudos:kd,hour:hr,missed:missed,missedPts:missedPts};
+  const rv=((days[k]&&days[k].rev)||[]).length,kd=((days[k]&&days[k].kudos)||[]).length,hr=((days[k]&&days[k].hour)||[]).filter(h=>h.photo&&!h.x).length;pts+=rv*15+kd*10+hr*50;const qx=quizXP(k);pts+=qx;
+  return {pts:pts,n:n,total:core.length,perfect:perfect,onTime:on,focus:focus,bonus:bonus,rev:rv,kudos:kd,hour:hr,quiz:qx,missed:missed,missedPts:missedPts};
 }
 function hwPoints(){let p=0;homework.forEach(h=>{(h.steps||[]).forEach(st=>{if(st.d)p+=15;});if(h.done){p+=30;if(h.doneOn&&h.doneOn<=h.due)p+=20;}});return p;}
 function totalPoints(){return Object.keys(days).reduce((a,k)=>a+score(k).pts,0)+hwPoints();}
@@ -1195,6 +1214,69 @@ $("examList").addEventListener("click",e=>{
   track("Revised: "+b.dataset.rev);note("+15 XP. Nice one.",1500);renderAll();
 });
 document.addEventListener("click",e=>{if(e.target.closest("[data-goexams]")){showTab("log");window.scrollTo({top:0});}});
+/* ---------- revision quiz: rounds of 10, 3 XP a right answer, +20 for 8 or more, 100 XP a day max ---------- */
+const QUIZ_CAP=100,QUIZ_PER=3,QUIZ_BONUS=20,QUIZ_LEN=10,QBANK={};let quiz=null;
+function quizXP(k){const q=(days[k]&&days[k].quiz)||[];return Math.min(QUIZ_CAP,q.reduce((a,r)=>a+(+r.xp||0),0));}
+function quizRounds(ex){const out=[];Object.keys(days).sort().forEach(k=>((days[k].quiz)||[]).forEach(r=>{if(!ex||r.ex===ex)out.push(Object.assign({k:k},r));}));return out;}
+function loadBank(ex){if(QBANK[ex])return Promise.resolve(QBANK[ex]);return fetch("quiz/"+ex+".json",{cache:"no-cache"}).then(r=>r.json()).then(d=>{QBANK[ex]=d;return d;});}
+function qStats(ex){const st={};quizRounds(ex).forEach(r=>(r.a||[]).forEach(x=>{const s=st[x[0]]||(st[x[0]]={r:0,w:0,last:0});if(x[1])s.r++;else s.w++;s.last=x[1];}));return st;}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function pickQs(ex,bank){const st=qStats(ex);const rank=i=>{const s=st[i];if(!s)return 0;if(!s.last)return 0.4;return 1+s.r;};
+  return shuffle(bank.map((q,i)=>[rank(i)+Math.random()*0.9,i]).sort((a,b)=>a[0]-b[0]).slice(0,QUIZ_LEN).map(x=>x[1]));}
+function renderQuiz(){
+  const el=$("quizBox");if(!el)return;const tk=todayKey(),earned=quizXP(tk),left=QUIZ_CAP-earned;
+  if(!quiz){
+    const list=EXAMS.filter(e=>e.date>=tk);
+    el.innerHTML='<p class="qhead">10 questions a round. '+QUIZ_PER+' XP for each right answer, +'+QUIZ_BONUS+' for 8 or more. '+(isOwner?"Parents can play for practice, it doesn't save.":(left>0?"Today: "+earned+" of "+QUIZ_CAP+" XP earned.":"You've hit today's "+QUIZ_CAP+" XP. Rounds still count as practice."))+'</p>'+
+      (list.length?list.map(e=>{const rs=quizRounds(e.id),st=qStats(e.id),seen=Object.keys(st).length,best=rs.reduce((a,r)=>Math.max(a,r.ok),0),d=diffDays(tk,e.date);
+        return '<div class="qex"><div><b>'+esc(e.name.replace(/:.*/,""))+'</b><small>'+esc(e.name.replace(/^[^:]*: /,""))+' · '+(d===0?"today":d===1?"tomorrow":d+" days")+'<br>'+(rs.length?rs.length+' round'+(rs.length>1?"s":"")+', best '+best+'/10, '+seen+' questions seen':'Not played yet')+'</small></div><button class="go" data-qplay="'+e.id+'">Play</button></div>';}).join(""):'<p class="small">No exams coming up.</p>');
+    return;
+  }
+  const bank=QBANK[quiz.ex],ex=EXAMS.find(e=>e.id===quiz.ex)||{name:""};
+  if(quiz.i>=quiz.qs.length){
+    const wrong=quiz.a.filter(x=>!x[1]);
+    el.innerHTML='<div class="qscore"><b>'+quiz.ok+'/'+quiz.qs.length+'</b>'+(quiz.saved?(quiz.xp>0?'+'+quiz.xp+' XP'+(quiz.ok>=8?' (includes +'+QUIZ_BONUS+' bonus)':''):(isOwner?'Practice round':'No XP left today, but good practice')):'')+'</div>'+
+      (wrong.length?'<p class="qhead">Ones to go over:</p>'+wrong.map(x=>{const q=bank[x[0]];return '<div class="qmiss"><b>'+esc(q[1])+'</b>Answer: '+esc(q[2][0])+'</div>';}).join(""):'<p class="qhead" style="text-align:center">Full marks. Legend.</p>')+
+      '<div class="qrow"><button class="go" data-qplay="'+quiz.ex+'">Another round</button><button class="ghost" data-qback="1">Done</button></div>';
+    return;
+  }
+  const qi=quiz.qs[quiz.i],q=bank[qi],ans=quiz.picked;
+  el.innerHTML='<div class="qtop"><span>'+esc(ex.name.replace(/:.*/,""))+' · '+esc(q[0])+'</span><span>'+(quiz.i+1)+'/'+quiz.qs.length+' · '+quiz.ok+' right</span></div><div class="qbar"><i style="width:'+Math.round(100*quiz.i/quiz.qs.length)+'%"></i></div>'+
+    '<p class="qq">'+esc(q[1])+'</p>'+quiz.order.map(o=>{let c="";if(ans!=null){if(o===0)c=" right";else if(o===ans)c=" wrong";}return '<button class="qo'+c+'" data-qa="'+o+'"'+(ans!=null?" disabled":"")+'>'+esc(q[2][o])+'</button>';}).join("")+
+    (ans!=null?'<p class="qwhy"><b>'+(ans===0?"Right. ":"Not quite. ")+'</b>'+esc(q[3])+'</p><div class="qrow"><button class="go" data-qnext="1">'+(quiz.i+1<quiz.qs.length?"Next":"See score")+'</button></div>':'<div class="qrow"><button class="ghost" data-qback="1">Quit round</button></div>');
+}
+function finishQuiz(){
+  const tk=todayKey(),left=Math.max(0,QUIZ_CAP-quizXP(tk)),raw=quiz.ok*QUIZ_PER+(quiz.ok>=8?QUIZ_BONUS:0);
+  quiz.saved=true;if(isOwner){quiz.xp=0;return;}
+  quiz.xp=Math.min(left,raw);const d=cloneDay(tk);d.quiz.push({ex:quiz.ex,at:new Date().toISOString(),n:quiz.qs.length,ok:quiz.ok,xp:quiz.xp,a:quiz.a});days[tk]=d;saveDay(tk);
+  track("Quiz "+quiz.ex+": "+quiz.ok+" of "+quiz.qs.length);
+}
+$("quizBox").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.qplay){const ex=b.dataset.qplay;b.disabled=true;loadBank(ex).then(bank=>{quiz={ex:ex,qs:pickQs(ex,bank),i:0,ok:0,a:[],picked:null,order:shuffle([0,1,2,3])};renderQuiz();window.scrollTo({top:$("quizCard").getBoundingClientRect().top+window.scrollY-70});}).catch(()=>{b.disabled=false;note("Couldn't load the questions. Check your signal.",2500);});return;}
+  if(b.dataset.qback){quiz=null;renderQuiz();return;}
+  if(!quiz)return;
+  if(b.dataset.qa!=null&&quiz.picked==null){const o=+b.dataset.qa;quiz.picked=o;const ok=o===0;if(ok)quiz.ok++;quiz.a.push([quiz.qs[quiz.i],ok?1:0]);renderQuiz();return;}
+  if(b.dataset.qnext){quiz.i++;quiz.picked=null;quiz.order=shuffle([0,1,2,3]);if(quiz.i>=quiz.qs.length){finishQuiz();renderAll();}renderQuiz();return;}
+});
+function renderInsQuiz(){
+  const el=$("insQuiz");if(!el)return;const tk=todayKey(),all=quizRounds();
+  if(!all.length){el.innerHTML='<p style="margin:0">No quiz rounds yet.</p>';return;}
+  if(EXAMS.some(e=>!QBANK[e.id])){Promise.all(EXAMS.map(e=>loadBank(e.id))).then(renderInsQuiz).catch(()=>{});}
+  let h='';
+  EXAMS.forEach(e=>{
+    const rs=quizRounds(e.id);if(!rs.length){h+='<div class="row"><span><b>'+esc(e.name.replace(/:.*/,""))+'</b><br><small>Not played yet</small></span></div>';return;}
+    const tot=rs.reduce((a,r)=>a+r.n,0),ok=rs.reduce((a,r)=>a+r.ok,0),wk=rs.filter(r=>r.k>=addDays(tk,-6)).length,last3=rs.slice(-3).map(r=>r.ok+'/'+r.n).join(", ");
+    const bank=QBANK[e.id],tp={};
+    if(bank)rs.forEach(r=>(r.a||[]).forEach(x=>{const q=bank[x[0]];if(!q)return;const t=tp[q[0]]||(tp[q[0]]={r:0,n:0});t.n++;if(x[1])t.r++;}));
+    const weak=Object.keys(tp).filter(t=>tp[t].n>=3).sort((a,b)=>tp[a].r/tp[a].n-tp[b].r/tp[b].n).slice(0,3).filter(t=>tp[t].r/tp[t].n<0.8);
+    const seen=Object.keys(qStats(e.id)).length;
+    h+='<div class="row"><span><b>'+esc(e.name.replace(/:.*/,""))+'</b><br><small>'+rs.length+' round'+(rs.length>1?'s':'')+' ('+wk+' this week) · last: '+last3+(bank?' · '+seen+' of '+bank.length+' questions seen':'')+'</small>'+(weak.length?'<br><small>Weakest: '+weak.map(t=>esc(t)+' '+Math.round(100*tp[t].r/tp[t].n)+'%').join(", ")+'</small>':'')+'</span><b>'+Math.round(100*ok/tot)+'%</b></div>';
+  });
+  const recent=all.slice(-6).reverse();
+  h+='<p class="small" style="margin:10px 0 4px">Latest rounds</p>'+recent.map(r=>{const e=EXAMS.find(x=>x.id===r.ex)||{name:r.ex};return '<div class="row"><span>'+SHORT[dow(r.k)]+' '+niceDate(r.k)+' '+hhmm(r.at)+'<br><small>'+esc(e.name.replace(/:.*/,""))+'</small></span><span>'+r.ok+'/'+r.n+'<br><small>+'+r.xp+' XP</small></span></div>';}).join("");
+  el.innerHTML=h;
+}
 /* ---------- jobs board ---------- */
 function renderJobs(){
   if(!$("jobList"))return;
@@ -1287,6 +1369,7 @@ function insFlagsFor(k){
 }
 function renderInsights(){
   if(!$("insGlance")||!ins)return;
+  renderInsQuiz();
   const tk=todayKey(),arch=(ins.members||[]).find(m=>m.id==="archie")||{};
   const last14=[];for(let i=0;i<14;i++)last14.push(addDays(tk,-i));
   const used=last14.filter(k=>score(k).n>0||(days[k]&&days[k].focus)).length;
@@ -1371,7 +1454,7 @@ $("v-insights").addEventListener("click",e=>{
   }
   const r=e.target.closest(".drow");if(r){insOpen=insOpen===r.dataset.ik?null:r.dataset.ik;renderInsights();}
 });
-function renderAll(){renderShop();renderMissed();renderExams();renderLeave();renderChores();if(ins)renderInsights();renderJobs();renderQuestJobs();renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
+function renderAll(){renderQuiz();renderShop();renderMissed();renderExams();renderLeave();renderChores();if(ins)renderInsights();renderJobs();renderQuestJobs();renderTools();renderBoard();renderPot();renderPay();renderToday();renderLog();renderWeek();renderTexts();renderAlarms();renderTrophies();renderIdeas();}
 
 /* ---------- saving ---------- */
 function note(t,ms){const n=$("note");n.textContent=t;n.style.display="block";clearTimeout(n._t);if(ms)n._t=setTimeout(()=>n.style.display="none",ms);}
@@ -1443,8 +1526,8 @@ $("secs").addEventListener("click",e=>{
   renderAll();
   saveDay(k);
 });
-function cloneDay(k){const o=days[k]||{};return {done:Object.assign({},o.done||{}),focus:o.focus||0,x:Object.assign({},o.x||{}),rev:(o.rev||[]).slice(),kudos:(o.kudos||[]).slice(),late:Object.assign({},o.late||{}),hour:(o.hour||[]).map(h=>Object.assign({},h))};}
-function saveDay(k){persist("days/"+k,()=>({done:days[k].done,focus:days[k].focus||0,x:days[k].x||{},rev:days[k].rev||[],kudos:days[k].kudos||[],late:days[k].late||{},hour:days[k].hour||[],pts:score(k).pts,perfect:score(k).perfect,onTime:score(k).onTime,updated:new Date().toISOString()}));}
+function cloneDay(k){const o=days[k]||{};return {done:Object.assign({},o.done||{}),focus:o.focus||0,x:Object.assign({},o.x||{}),rev:(o.rev||[]).slice(),kudos:(o.kudos||[]).slice(),late:Object.assign({},o.late||{}),hour:(o.hour||[]).map(h=>Object.assign({},h)),quiz:(o.quiz||[]).slice()};}
+function saveDay(k){persist("days/"+k,()=>({done:days[k].done,focus:days[k].focus||0,x:days[k].x||{},rev:days[k].rev||[],kudos:days[k].kudos||[],late:days[k].late||{},hour:days[k].hour||[],quiz:days[k].quiz||[],pts:score(k).pts,perfect:score(k).perfect,onTime:score(k).onTime,updated:new Date().toISOString()}));}
 $("stay").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   const k=b.closest(".stay").dataset.k,v=Object.assign({},stay[k]||{});
@@ -1555,7 +1638,7 @@ $("lnPin").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin();});
 
 function applyDocs(docs){
   const nd={};
-  Object.keys(docs).forEach(p=>{if(p.indexOf("days/")===0){const k=p.slice(5);nd[k]=dirty[p]?days[k]:{done:docs[p].done||{},focus:docs[p].focus||0,x:docs[p].x||{},rev:docs[p].rev||[],kudos:docs[p].kudos||[],late:docs[p].late||{},hour:docs[p].hour||[]};}});
+  Object.keys(docs).forEach(p=>{if(p.indexOf("days/")===0){const k=p.slice(5);nd[k]=dirty[p]?days[k]:{done:docs[p].done||{},focus:docs[p].focus||0,x:docs[p].x||{},rev:docs[p].rev||[],kudos:docs[p].kudos||[],late:docs[p].late||{},hour:docs[p].hour||[],quiz:docs[p].quiz||[]};}});
   Object.keys(dirty).forEach(p=>{if(p.indexOf("days/")===0){const k=p.slice(5);if(days[k])nd[k]=days[k];}});
   days=nd;
   if(!dirty["plan/stay"])stay=(docs["plan/stay"]&&docs["plan/stay"].days)||{};
